@@ -1,0 +1,219 @@
+"""配置管理器 - TOML 配置文件读写、默认配置生成、旧版迁移"""
+
+import os
+import sys
+
+# TOML 读取：Python 3.11+ 内置 tomllib，3.10 用 tomli
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    try:
+        import tomli as tomllib
+    except ImportError:
+        tomllib = None
+
+try:
+    import tomli_w
+except ImportError:
+    tomli_w = None
+
+
+CONFIG_DIR = os.path.expanduser("~/.config/love1024")
+CONFIG_PATH = os.path.join(CONFIG_DIR, "config.toml")
+OLD_CONFIG_PATH = os.path.expanduser("~/.codebuddy/hooks/.voice_hook_config")
+
+
+def get_default_config() -> dict:
+    """返回默认配置"""
+    return {
+        "llm": {
+            "api_key": "",
+            "base_url": "https://tokenhub.tencentmaas.com/v1",
+            "model": "deepseek-v3.2",
+        },
+        "voice": {
+            "zh_voice": "zh-CN-XiaoyiNeural",
+            "zh_rate": "+0%",
+            "zh_pitch": "+0Hz",
+            "ja_voice": "ja-JP-NanamiNeural",
+            "ja_rate": "-20%",
+            "ja_pitch": "+8Hz",
+        },
+        "personality": {
+            "style": "sweet",
+            "owner_name": "主人",
+            "owner_name_ja": "ご主人様",
+            "zh_ratio": 90,
+            "custom_prompt": "",
+        },
+        "behavior": {
+            "silent_level": 2,
+            "log_enabled": True,
+        },
+    }
+
+
+def ensure_config_dir():
+    """确保配置目录存在"""
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+
+
+def config_exists() -> bool:
+    """检查配置文件是否已存在"""
+    return os.path.exists(CONFIG_PATH)
+
+
+def old_config_exists() -> bool:
+    """检查旧版配置文件是否存在"""
+    return os.path.exists(OLD_CONFIG_PATH)
+
+
+def load_config() -> dict:
+    """加载配置文件，不存在则返回默认配置"""
+    if not os.path.exists(CONFIG_PATH):
+        return get_default_config()
+
+    if tomllib is None:
+        return get_default_config()
+
+    try:
+        with open(CONFIG_PATH, "rb") as f:
+            user_cfg = tomllib.load(f)
+        # 合并：用户配置覆盖默认值
+        default = get_default_config()
+        for section, values in default.items():
+            if section not in user_cfg:
+                user_cfg[section] = values
+            elif isinstance(values, dict):
+                for k, v in values.items():
+                    if k not in user_cfg[section]:
+                        user_cfg[section][k] = v
+        return user_cfg
+    except Exception:
+        return get_default_config()
+
+
+def save_config(cfg: dict):
+    """保存配置到 TOML 文件"""
+    if tomli_w is None:
+        raise RuntimeError("tomli_w 未安装，无法保存配置。请运行: pip install tomli-w")
+
+    ensure_config_dir()
+    with open(CONFIG_PATH, "wb") as f:
+        tomli_w.dump(cfg, f)
+
+
+def migrate_old_config() -> dict | None:
+    """
+    迁移旧版 key=value 配置文件到新 TOML 格式。
+    返回迁移后的配置 dict，如果无旧配置则返回 None。
+    """
+    if not old_config_exists():
+        return None
+
+    old_cfg = {}
+    try:
+        with open(OLD_CONFIG_PATH, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if "=" in line and not line.startswith("#"):
+                    k, v = line.split("=", 1)
+                    old_cfg[k.strip()] = v.strip()
+    except Exception:
+        return None
+
+    if not old_cfg:
+        return None
+
+    # 映射旧字段到新配置结构
+    cfg = get_default_config()
+
+    if "TOKENHUB_API_KEY" in old_cfg:
+        cfg["llm"]["api_key"] = old_cfg["TOKENHUB_API_KEY"]
+    if "TOKENHUB_BASE_URL" in old_cfg:
+        cfg["llm"]["base_url"] = old_cfg["TOKENHUB_BASE_URL"]
+    if "TOKENHUB_MODEL" in old_cfg:
+        cfg["llm"]["model"] = old_cfg["TOKENHUB_MODEL"]
+    if "OWNER_NAME" in old_cfg:
+        cfg["personality"]["owner_name"] = old_cfg["OWNER_NAME"]
+    if "OWNER_NAME_JA" in old_cfg:
+        cfg["personality"]["owner_name_ja"] = old_cfg["OWNER_NAME_JA"]
+
+    return cfg
+
+
+def get_hook_command() -> str:
+    """获取 Hook 命令路径（love1024 hook 的完整路径）"""
+    import shutil
+    path = shutil.which("love1024")
+    if path:
+        return f"{path} hook"
+    # 降级：直接用命令名
+    return "love1024 hook"
+
+
+def get_hook_json_snippet() -> str:
+    """生成 settings.json 的 hooks 配置片段"""
+    cmd = get_hook_command()
+    import json
+    snippet = {
+        "hooks": {
+            "Stop": [
+                {
+                    "matcher": "",
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": cmd,
+                            "timeout": 15,
+                        }
+                    ],
+                }
+            ]
+        }
+    }
+    return json.dumps(snippet, indent=2, ensure_ascii=False)
+
+
+def get_hook_register_command() -> str:
+    """
+    生成一条可在终端直接执行的 Python 命令，
+    自动读取 ~/.codebuddy/settings.json，合并 love1024 hook 配置后写回。
+    """
+    import shutil
+    love1024_cmd = shutil.which("love1024") or "love1024"
+    hook_cmd = f"{love1024_cmd} hook"
+
+    script = (
+        "import json, os, sys; "
+        "p = os.path.expanduser('~/.codebuddy/settings.json'); "
+        "d = json.load(open(p)) if os.path.exists(p) else {}; "
+        "d.setdefault('hooks', {}).setdefault('Stop', []); "
+        "hooks = d['hooks']['Stop']; "
+        f"entry = {{'matcher': '', 'hooks': [{{'type': 'command', 'command': '{hook_cmd}', 'timeout': 15}}]}}; "
+        "already = any('love1024' in h.get('command','') for g in hooks for h in g.get('hooks',[])); "
+        "hooks.append(entry) if not already else None; "
+        "open(p, 'w').write(json.dumps(d, indent=2, ensure_ascii=False)); "
+        "print('✅ Hook 注册成功！' if not already else '⚠️  Hook 已存在，无需重复注册')"
+    )
+    return f'python3 -c "{script}"'
+
+
+def check_hook_registered() -> bool:
+    """检查 CodeBuddy settings.json 中是否已注册 love1024 hook"""
+    settings_path = os.path.expanduser("~/.codebuddy/settings.json")
+    if not os.path.exists(settings_path):
+        return False
+    try:
+        import json
+        with open(settings_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        hooks = data.get("hooks", {}).get("Stop", [])
+        for hook_group in hooks:
+            for h in hook_group.get("hooks", []):
+                cmd = h.get("command", "")
+                if "love1024" in cmd:
+                    return True
+        return False
+    except Exception:
+        return False

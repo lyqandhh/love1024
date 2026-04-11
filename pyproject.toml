@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68.0", "setuptools-scm"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codebuddy-love1024"
+version = "0.1.0"
+description = "🎉 程序员鼓励师 - CodeBuddy 会话语音播报助手"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Love1024 Team"},
+]
+keywords = ["codebuddy", "tts", "voice", "encouragement", "developer-tools"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+    "rich>=13.0",
+    "InquirerPy>=0.3.4",
+    "edge-tts>=6.1.0",
+    "tomli>=2.0; python_version < '3.11'",
+    "tomli-w>=1.0",
+]
+
+[project.scripts]
+love1024 = "love1024.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/nicepkg/codebuddy-love1024"
+Repository = "https://github.com/nicepkg/codebuddy-love1024"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+love1024 = ["presets/*.toml"]

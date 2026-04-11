@@ -1,0 +1,428 @@
+"""交互式安装向导 - 彩色终端 TUI 向导流程"""
+
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+from rich import box
+from InquirerPy import inquirer
+from InquirerPy.separator import Separator
+
+from love1024.config import (
+    load_config, save_config, config_exists, old_config_exists,
+    migrate_old_config, get_default_config, check_hook_registered,
+    get_hook_register_command,
+)
+from love1024.presets import get_all_presets, load_preset
+from love1024.llm import verify_connection
+from love1024.tts import preview_voice, check_edge_tts, check_afplay, get_zh_ja_voices
+
+console = Console()
+
+BANNER = r"""
+[bold magenta]
+  _                    _  ___ ____  _  _
+ | |    _____   _____ / |/ _ \___ \| || |
+ | |   / _ \ \ / / _ \| | | | |__) | || |_
+ | |__| (_) \ V /  __/| | |_| / __/|__   _|
+ |_____\___/ \_/ \___|_|\___/_____|  |_|
+[/bold magenta]
+[dim]🎉 程序员鼓励师 - CodeBuddy 会话语音播报助手[/dim]
+"""
+
+
+def run_wizard():
+    """运行完整的安装向导"""
+    console.print(BANNER)
+    console.print()
+
+    # 幂等检查
+    if config_exists():
+        action = _handle_existing_config()
+        if action == "cancel":
+            console.print("[yellow]已取消。[/yellow]")
+            return
+        elif action == "keep":
+            console.print("[green]保留现有配置，跳至 Hook 注册检查。[/green]")
+            _step_hook_registration()
+            _step_finish()
+            return
+        # action == "reconfigure" -> 继续走完整向导
+
+    # 旧版迁移检查
+    cfg = None
+    if old_config_exists():
+        cfg = _handle_old_config_migration()
+
+    if cfg is None:
+        cfg = get_default_config()
+
+    console.print(Panel("开始配置你的程序员鼓励师！", style="bold cyan", box=box.DOUBLE))
+    console.print()
+
+    # Step 1: 风格选择
+    cfg = _step_style(cfg)
+
+    # Step 2: 称呼设置
+    cfg = _step_owner_name(cfg)
+
+    # Step 3: LLM API 配置
+    cfg = _step_llm_api(cfg)
+
+    # Step 4: 语音选择
+    cfg = _step_voice(cfg)
+
+    # Step 5: SILENT 力度
+    cfg = _step_silent_level(cfg)
+
+    # Step 6: 保存配置
+    save_config(cfg)
+    console.print()
+    console.print("[bold green]✅ 配置已保存！[/bold green]")
+
+    # Step 7: Hook 注册
+    _step_hook_registration()
+
+    # Step 8: 测试播放
+    _step_test_voice(cfg)
+
+    # Step 9: 完成
+    _step_finish()
+
+
+def _handle_existing_config() -> str:
+    """处理已有配置的情况"""
+    console.print(Panel(
+        "[yellow]检测到已有配置文件[/yellow]\n"
+        "~/.config/love1024/config.toml",
+        title="⚠️ 已安装",
+        style="yellow",
+    ))
+    action = inquirer.select(
+        message="请选择操作：",
+        choices=[
+            {"name": "📝 重新配置（备份旧配置后重走向导）", "value": "reconfigure"},
+            {"name": "🔗 保留配置，仅检查 Hook 注册", "value": "keep"},
+            {"name": "❌ 取消", "value": "cancel"},
+        ],
+    ).execute()
+    if action == "reconfigure":
+        # 备份旧配置
+        import shutil
+        import datetime
+        from love1024.config import CONFIG_PATH
+        backup = CONFIG_PATH + f".bak.{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}"
+        shutil.copy2(CONFIG_PATH, backup)
+        console.print(f"[dim]旧配置已备份到: {backup}[/dim]")
+    return action
+
+
+def _handle_old_config_migration() -> dict | None:
+    """处理旧版配置迁移"""
+    console.print(Panel(
+        "[yellow]检测到旧版配置文件[/yellow]\n"
+        "~/.codebuddy/hooks/.voice_hook_config",
+        title="🔄 迁移提示",
+        style="yellow",
+    ))
+    migrate = inquirer.confirm(
+        message="是否自动迁移旧配置到新格式？",
+        default=True,
+    ).execute()
+    if migrate:
+        cfg = migrate_old_config()
+        if cfg:
+            console.print("[green]✅ 旧配置已迁移，以下为迁移后的默认值（可在后续步骤中修改）[/green]")
+            return cfg
+        else:
+            console.print("[yellow]迁移失败，将使用默认配置[/yellow]")
+    return None
+
+
+def _step_style(cfg: dict) -> dict:
+    """Step 1: 选择鼓励师风格"""
+    console.print("\n[bold cyan]Step 1/5[/bold cyan] 选择鼓励师风格\n")
+
+    presets = get_all_presets()
+    choices = []
+    for preset in presets:
+        meta = preset.get("meta", {})
+        choices.append({
+            "name": f"{meta.get('display_name', '?')}  {meta.get('description', '')}",
+            "value": meta.get("name", ""),
+        })
+    choices.append(Separator())
+    choices.append({"name": "✏️  自定义风格描述", "value": "_custom"})
+
+    style = inquirer.select(
+        message="选择你喜欢的风格：",
+        choices=choices,
+        default=cfg.get("personality", {}).get("style", "sweet"),
+    ).execute()
+
+    if style == "_custom":
+        custom = inquirer.text(
+            message="输入自定义风格描述（用于 System Prompt）：",
+            default="温柔甜美，偶尔搞怪",
+        ).execute()
+        cfg["personality"]["style"] = "sweet"  # 降级用 sweet 的模板结构
+        cfg["personality"]["custom_prompt"] = custom
+        console.print(f"[green]已设置自定义风格: {custom}[/green]")
+    else:
+        cfg["personality"]["style"] = style
+        cfg["personality"]["custom_prompt"] = ""
+        # 显示预览
+        preset = load_preset(style)
+        if preset:
+            meta = preset.get("meta", {})
+            console.print(f"[green]已选择: {meta.get('display_name', style)}[/green]")
+            console.print(f"[dim]预览: \"{meta.get('preview', '')}\"[/dim]")
+
+    return cfg
+
+
+def _step_owner_name(cfg: dict) -> dict:
+    """Step 2: 设置称呼"""
+    console.print("\n[bold cyan]Step 2/5[/bold cyan] 设置称呼\n")
+
+    name_zh = inquirer.text(
+        message="中文称呼（如 主人、小哥哥、大佬）：",
+        default=cfg.get("personality", {}).get("owner_name", "主人"),
+    ).execute()
+
+    name_ja = inquirer.text(
+        message="日语称呼（如 ご主人様、先輩、マスター）：",
+        default=cfg.get("personality", {}).get("owner_name_ja", "ご主人様"),
+    ).execute()
+
+    zh_ratio = inquirer.number(
+        message="中文播报比例（0-100%，剩余为日语）：",
+        default=cfg.get("personality", {}).get("zh_ratio", 90),
+        min_allowed=0,
+        max_allowed=100,
+    ).execute()
+
+    cfg["personality"]["owner_name"] = name_zh
+    cfg["personality"]["owner_name_ja"] = name_ja
+    cfg["personality"]["zh_ratio"] = int(zh_ratio)
+
+    console.print(f"[green]称呼设置完成: {name_zh} / {name_ja}（中文 {zh_ratio}%）[/green]")
+    return cfg
+
+
+def _step_llm_api(cfg: dict) -> dict:
+    """Step 3: 配置大模型 API"""
+    console.print("\n[bold cyan]Step 3/5[/bold cyan] 配置大模型 API\n")
+
+    # 预设 API 地址
+    api_provider = inquirer.select(
+        message="选择 API 服务商：",
+        choices=[
+            {"name": "🔷 腾讯 TokenHub（推荐）", "value": "https://tokenhub.tencentmaas.com/v1"},
+            {"name": "🟢 DeepSeek 官方", "value": "https://api.deepseek.com/v1"},
+            {"name": "✏️  自定义 Base URL", "value": "_custom"},
+        ],
+        default="https://tokenhub.tencentmaas.com/v1",
+    ).execute()
+
+    if api_provider == "_custom":
+        base_url = inquirer.text(
+            message="输入 API Base URL：",
+            default=cfg.get("llm", {}).get("base_url", ""),
+        ).execute()
+    else:
+        base_url = api_provider
+
+    api_key = inquirer.secret(
+        message="输入 API Key：",
+        default=cfg.get("llm", {}).get("api_key", ""),
+    ).execute()
+
+    model = inquirer.text(
+        message="模型名称：",
+        default=cfg.get("llm", {}).get("model", "deepseek-v3.2"),
+    ).execute()
+
+    cfg["llm"]["base_url"] = base_url
+    cfg["llm"]["api_key"] = api_key
+    cfg["llm"]["model"] = model
+
+    # 验证连通性
+    console.print("[dim]正在验证 API 连通性...[/dim]")
+    ok, msg = verify_connection(api_key, base_url, model)
+    if ok:
+        console.print(f"[bold green]✅ {msg}[/bold green]")
+    else:
+        console.print(f"[bold red]❌ {msg}[/bold red]")
+        retry = inquirer.confirm(
+            message="API 验证失败，是否继续（可以稍后在 config 中修改）？",
+            default=True,
+        ).execute()
+        if not retry:
+            return _step_llm_api(cfg)  # 重新配置
+
+    return cfg
+
+
+def _step_voice(cfg: dict) -> dict:
+    """Step 4: 语音选择"""
+    console.print("\n[bold cyan]Step 4/5[/bold cyan] 语音选择\n")
+
+    if not check_edge_tts():
+        console.print("[yellow]⚠️ edge-tts 未安装，正在安装...[/yellow]")
+        import subprocess
+        subprocess.run(["pip", "install", "edge-tts"], capture_output=True)
+
+    if not check_afplay():
+        console.print("[red]⚠️ afplay 不可用，语音播放可能无法正常工作（仅 macOS 支持）[/red]")
+
+    owner = cfg.get("personality", {}).get("owner_name", "主人")
+
+    # 中文语音选择 + 试听循环
+    zh_voices = [
+        "zh-CN-XiaoxiaoNeural", "zh-CN-XiaoyiNeural",
+        "zh-CN-YunjianNeural", "zh-CN-YunxiNeural",
+        "zh-CN-YunxiaNeural", "zh-CN-YunyangNeural",
+        "zh-CN-liaoning-XiaobeiNeural", "zh-CN-shaanxi-XiaoniNeural",
+    ]
+    console.print("[dim]提示：选择后会立即播放试听，不满意可以重新选。[/dim]\n")
+    while True:
+        zh_voice = inquirer.select(
+            message="选择中文语音（选完立即试听）：",
+            choices=zh_voices,
+            default=cfg.get("voice", {}).get("zh_voice", "zh-CN-XiaoyiNeural"),
+        ).execute()
+        console.print("[dim]正在生成语音...[/dim]")
+        preview_voice(f"{owner}，太棒了，代码写得好棒！继续加油哦！", zh_voice)
+        satisfied = inquirer.confirm(message="满意这个声音吗？", default=True).execute()
+        if satisfied:
+            break
+        console.print("[dim]好的，重新选一个试试～[/dim]\n")
+
+    # 日语语音选择 + 试听循环
+    ja_voices = ["ja-JP-NanamiNeural", "ja-JP-KeitaNeural"]
+    console.print()
+    while True:
+        ja_voice = inquirer.select(
+            message="选择日语语音（选完立即试听）：",
+            choices=ja_voices,
+            default=cfg.get("voice", {}).get("ja_voice", "ja-JP-NanamiNeural"),
+        ).execute()
+        console.print("[dim]正在生成语音...[/dim]")
+        owner_ja = cfg.get("personality", {}).get("owner_name_ja", "ご主人様")
+        preview_voice(f"{owner_ja}、すごいですね！コードが素晴らしい！", ja_voice)
+        satisfied = inquirer.confirm(message="满意这个声音吗？", default=True).execute()
+        if satisfied:
+            break
+        console.print("[dim]好的，重新选一个试试～[/dim]\n")
+
+    cfg["voice"]["zh_voice"] = zh_voice
+    cfg["voice"]["ja_voice"] = ja_voice
+
+    # 应用预设的语音参数
+    style = cfg.get("personality", {}).get("style", "sweet")
+    preset = load_preset(style)
+    if preset and "voice" in preset:
+        pv = preset["voice"]
+        cfg["voice"]["zh_rate"] = pv.get("zh_rate", "+0%")
+        cfg["voice"]["zh_pitch"] = pv.get("zh_pitch", "+0Hz")
+        cfg["voice"]["ja_rate"] = pv.get("ja_rate", "-20%")
+        cfg["voice"]["ja_pitch"] = pv.get("ja_pitch", "+8Hz")
+
+    console.print(f"[green]语音设置完成: {zh_voice} / {ja_voice}[/green]")
+    return cfg
+
+
+def _step_silent_level(cfg: dict) -> dict:
+    """Step 5: SILENT 力度"""
+    console.print("\n[bold cyan]Step 5/5[/bold cyan] 静默力度设置\n")
+
+    level = inquirer.select(
+        message="选择静默力度（控制播报频率）：",
+        choices=[
+            {"name": "🗣️  话唠模式 - 几乎每次回复都播报", "value": 1},
+            {"name": "⚖️  适中模式 - 仅在任务完成时播报（推荐）", "value": 2},
+            {"name": "🤫 安静模式 - 仅在重要里程碑时播报", "value": 3},
+            {"name": "🎯 专注模式 - 仅在明确完成时播报", "value": 4},
+        ],
+        default=cfg.get("behavior", {}).get("silent_level", 2),
+    ).execute()
+
+    cfg["behavior"]["silent_level"] = level
+    labels = {1: "话唠", 2: "适中", 3: "安静", 4: "专注"}
+    console.print(f"[green]静默力度: {labels.get(level, '适中')}[/green]")
+    return cfg
+
+
+def _step_hook_registration():
+    """Hook 注册引导"""
+    console.print()
+    if check_hook_registered():
+        console.print("[bold green]✅ CodeBuddy Hook 已注册，无需操作！[/bold green]")
+        return
+
+    from rich.panel import Panel
+    cmd = get_hook_register_command()
+
+    console.print(Panel(
+        "[yellow]需要注册 CodeBuddy Hook，在终端执行以下命令即可完成：[/yellow]\n"
+        "[dim]执行完成后重启 CodeBuddy 即可生效[/dim]",
+        title="🔗 Hook 注册",
+        border_style="yellow",
+    ))
+    console.print(f"\n[bold cyan]{cmd}[/bold cyan]\n")
+
+    try:
+        import subprocess
+        subprocess.run(["pbcopy"], input=cmd.encode(), check=True)
+        console.print("[green]📋 命令已复制到剪贴板，粘贴到终端执行即可[/green]")
+    except Exception:
+        pass
+
+    console.print("[dim]以后可以随时运行 `love1024 install-hook` 重新获取此命令[/dim]")
+
+
+def _step_test_voice(cfg: dict):
+    """测试语音播放"""
+    console.print()
+    do_test = inquirer.confirm(message="🎤 播放测试语音？", default=True).execute()
+    if do_test:
+        owner = cfg.get("personality", {}).get("owner_name", "主人")
+        voice = cfg.get("voice", {}).get("zh_voice", "zh-CN-XiaoyiNeural")
+        rate = cfg.get("voice", {}).get("zh_rate", "+0%")
+        pitch = cfg.get("voice", {}).get("zh_pitch", "+0Hz")
+        console.print("[dim]正在生成语音...[/dim]")
+        ok = preview_voice(f"{owner}，love1024 安装成功啦！以后每次完成任务都会鼓励你哦！", voice, rate, pitch)
+        if ok:
+            console.print("[green]🎵 播放完成！[/green]")
+        else:
+            console.print("[red]播放失败，请检查 edge-tts 和网络连接[/red]")
+
+
+def _step_finish():
+    """完成总结"""
+    console.print()
+    table = Table(title="🎉 安装完成！", box=box.ROUNDED, style="green")
+    table.add_column("项目", style="cyan")
+    table.add_column("状态", style="green")
+    table.add_row("配置文件", "~/.config/love1024/config.toml ✅")
+    table.add_row("Hook 注册", "✅ 已注册" if check_hook_registered() else "⚠️ 待手动注册")
+    table.add_row("语音引擎", "✅ edge-tts" if check_edge_tts() else "❌ 未安装")
+    console.print(table)
+
+    console.print()
+    console.print("[bold]常用命令：[/bold]")
+    console.print("  [cyan]love1024 test[/cyan]          测试语音播放")
+    console.print("  [cyan]love1024 config[/cyan]        修改配置")
+    console.print("  [cyan]love1024 log[/cyan]           查看播报日志")
+    console.print("  [cyan]love1024 voices[/cyan]        查看可用语音")
+    console.print("  [cyan]love1024 install-hook[/cyan]  获取 Hook 注册配置")
+    console.print()
+    if check_hook_registered():
+        console.print(Panel(
+            "[bold yellow]⚠️  请重启 CodeBuddy 使 Hook 配置生效！[/bold yellow]\n"
+            "[dim]重启后，每次任务完成时语音鼓励将自动触发。[/dim]",
+            border_style="yellow",
+        ))
+        console.print()
+    console.print("[bold magenta]享受编程，Love1024 会一直陪着你！💕[/bold magenta]")
