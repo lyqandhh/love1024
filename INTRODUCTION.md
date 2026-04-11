@@ -230,6 +230,8 @@ love1024 setup
 
 ```bash
 love1024 setup          # 运行安装向导（首次安装 / 重新配置）
+love1024 on             # 开启语音播报
+love1024 off            # 关闭语音播报（静默模式）
 love1024 test           # 播放测试语音
 love1024 config         # 修改配置
 love1024 voices         # 查看可用语音列表
