@@ -79,7 +79,7 @@ def _cmd_config():
     from rich.console import Console
     from rich.syntax import Syntax
     from love1024.config import load_config, CONFIG_PATH, config_exists
-    from InquirerPy import inquirer
+    from love1024.wizard import run_partial_config, run_wizard
 
     console = Console()
 
@@ -87,17 +87,7 @@ def _cmd_config():
         console.print("[yellow]尚未配置，请先运行: love1024 setup[/yellow]")
         return
 
-    cfg = load_config()
-    # 显示当前配置（隐藏 API Key）
-    display_cfg = _mask_config(cfg)
-    import json
-    console.print(f"\n[bold]配置文件：[/bold] {CONFIG_PATH}\n")
-    console.print(Syntax(json.dumps(display_cfg, indent=2, ensure_ascii=False), "json", theme="monokai"))
-
-    edit = inquirer.confirm(message="\n是否修改配置？", default=False).execute()
-    if edit:
-        from love1024.wizard import run_wizard
-        run_wizard()
+    run_partial_config()
 
 
 def _cmd_test(text: str = ""):

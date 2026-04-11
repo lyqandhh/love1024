@@ -434,3 +434,63 @@ def _step_finish():
         ))
         console.print()
     console.print("[bold magenta]享受编程，Love1024 会一直陪着你！💕[/bold magenta]")
+
+
+def run_partial_config():
+    """分项修改配置 - 只改你想改的那一块"""
+    cfg = load_config()
+
+    while True:
+        # 显示当前关键配置摘要
+        style = cfg.get("personality", {}).get("style", "sweet")
+        owner = cfg.get("personality", {}).get("owner_name", "主人")
+        zh_ratio = cfg.get("personality", {}).get("zh_ratio", 90)
+        voice = cfg.get("voice", {}).get("zh_voice", "-")
+        level_map = {1: "话唠", 2: "适中", 3: "安静", 4: "专注"}
+        level = level_map.get(cfg.get("behavior", {}).get("silent_level", 2), "适中")
+        api_key = cfg.get("llm", {}).get("api_key", "")
+        key_display = (api_key[:4] + "****" + api_key[-4:]) if len(api_key) > 8 else ("未设置" if not api_key else api_key)
+
+        console.print(f"\n[dim]当前：风格=[cyan]{style}[/cyan]  称呼=[cyan]{owner}[/cyan]  中文比例=[cyan]{zh_ratio}%[/cyan]  语音=[cyan]{voice}[/cyan]  静默=[cyan]{level}[/cyan]  Key=[cyan]{key_display}[/cyan][/dim]\n")
+
+        action = inquirer.select(
+            message="选择要修改的项目：",
+            choices=[
+                {"name": "🎨 切换鼓励师风格", "value": "style"},
+                {"name": "👤 修改称呼 / 中日比例", "value": "owner"},
+                {"name": "🔑 修改 API Key / 模型", "value": "llm"},
+                {"name": "🎤 更换语音", "value": "voice"},
+                {"name": "🔇 调整静默力度", "value": "silent"},
+                Separator(),
+                {"name": "💾 保存并退出", "value": "save"},
+                {"name": "❌ 放弃修改", "value": "cancel"},
+            ],
+        ).execute()
+
+        if action == "style":
+            cfg = _step_style(cfg)
+            # 切换风格后同步预设的语音参数
+            new_style = cfg.get("personality", {}).get("style", "sweet")
+            preset = load_preset(new_style)
+            if preset and "voice" in preset:
+                pv = preset["voice"]
+                cfg["voice"]["zh_rate"] = pv.get("zh_rate", "+0%")
+                cfg["voice"]["zh_pitch"] = pv.get("zh_pitch", "+0Hz")
+                cfg["voice"]["ja_rate"] = pv.get("ja_rate", "-20%")
+                cfg["voice"]["ja_pitch"] = pv.get("ja_pitch", "+8Hz")
+                console.print(f"[dim]已同步 {new_style} 预设的语音参数[/dim]")
+        elif action == "owner":
+            cfg = _step_owner_name(cfg)
+        elif action == "llm":
+            cfg = _step_llm_api(cfg)
+        elif action == "voice":
+            cfg = _step_voice(cfg)
+        elif action == "silent":
+            cfg = _step_silent_level(cfg)
+        elif action == "save":
+            save_config(cfg)
+            console.print("\n[bold green]✅ 配置已保存！[/bold green]")
+            break
+        elif action == "cancel":
+            console.print("[yellow]已放弃修改。[/yellow]")
+            break
