@@ -10,6 +10,15 @@ SILENT_RULES = {
     4: '   - 除非看到非常明确的完成标志（如"全部完成"、"所有测试通过"、"部署成功"），否则都输出 SILENT',
 }
 
+# 语音情绪参数说明（注入到 prompt 中，指导模型选取 rate/pitch）
+VOICE_PARAM_RULES = """语音情绪参数说明（根据内容情绪自行选择合适值）：
+- rate（语速）：范围 -20% 到 +25%，正数更快/兴奋，负数更慢/温柔
+- pitch（音调）：范围 -5Hz 到 +12Hz，正数更高亢/开心，负数更低沉/平静
+- 参考区间：
+  - 兴奋/重大成果：rate +10%~+20%，pitch +6Hz~+10Hz
+  - 平静/普通完成：rate +0%~+5%，pitch +0Hz~+3Hz
+  - 温柔/修复问题：rate -5%~+0%，pitch +2Hz~+5Hz"""
+
 
 def build_system_prompt(
     style: str = "sweet",
@@ -47,4 +56,5 @@ def build_system_prompt(
         .replace("{ZH_RATIO}", str(zh_ratio))
         .replace("{JA_RATIO}", str(ja_ratio))
         .replace("{SILENT_RULES}", silent_rule)
+        .replace("{VOICE_PARAM_RULES}", VOICE_PARAM_RULES)
     )

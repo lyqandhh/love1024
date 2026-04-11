@@ -98,23 +98,50 @@ def run_hook():
         _output_continue()
         return 0
 
-    # 8. 解析语言标记
-    if "|" in voice_text:
-        lang, text = voice_text.split("|", 1)
-        lang = lang.strip().lower()
-        text = text.strip()
-    else:
-        lang, text = "zh", voice_text.strip()
+    # 8. 解析语言、情绪参数、文案
+    # 支持两种格式：
+    #   新格式：zh|+10%|+5Hz|文案
+    #   旧格式：zh|文案（兼容旧 preset）
+    parts = voice_text.split("|")
 
-    # 9. 根据语言选语音参数
+    def _valid_rate(s: str) -> bool:
+        """检查 rate 格式合法性，如 +10%、-5%、+0%"""
+        s = s.strip()
+        return s.endswith("%") and len(s) >= 2
+
+    def _valid_pitch(s: str) -> bool:
+        """检查 pitch 格式合法性，如 +5Hz、-2Hz、+0Hz"""
+        s = s.strip()
+        return s.endswith("Hz") and len(s) >= 3
+
+    if len(parts) == 4 and _valid_rate(parts[1]) and _valid_pitch(parts[2]):
+        # 新格式：zh|rate|pitch|文案
+        lang = parts[0].strip().lower()
+        dyn_rate = parts[1].strip()
+        dyn_pitch = parts[2].strip()
+        text = parts[3].strip()
+    elif len(parts) == 2:
+        # 旧格式：zh|文案
+        lang = parts[0].strip().lower()
+        dyn_rate = None
+        dyn_pitch = None
+        text = parts[1].strip()
+    else:
+        # 兜底：整体当作中文文案
+        lang = "zh"
+        dyn_rate = None
+        dyn_pitch = None
+        text = voice_text.strip()
+
+    # 9. 根据语言选语音参数，动态值优先，无则降级到配置默认值
     if lang == "ja":
         voice = voice_cfg.get("ja_voice", "ja-JP-NanamiNeural")
-        rate = voice_cfg.get("ja_rate", "-20%")
-        pitch = voice_cfg.get("ja_pitch", "+8Hz")
+        rate = dyn_rate if dyn_rate else voice_cfg.get("ja_rate", "-20%")
+        pitch = dyn_pitch if dyn_pitch else voice_cfg.get("ja_pitch", "+8Hz")
     else:
         voice = voice_cfg.get("zh_voice", "zh-CN-XiaoyiNeural")
-        rate = voice_cfg.get("zh_rate", "+0%")
-        pitch = voice_cfg.get("zh_pitch", "+0Hz")
+        rate = dyn_rate if dyn_rate else voice_cfg.get("zh_rate", "+0%")
+        pitch = dyn_pitch if dyn_pitch else voice_cfg.get("zh_pitch", "+0Hz")
 
     # 10. 记录并播报
     write_log({
@@ -123,6 +150,8 @@ def run_hook():
         "last_text": conversation[:100],
         "text": text,
         "voice": voice,
+        "rate": rate,
+        "pitch": pitch,
     })
     speak(text, voice, rate, pitch)
 

@@ -156,14 +156,18 @@ def _cmd_log(count: int, clear: bool):
     table.add_column("时间", style="dim", width=19)
     table.add_column("场景", width=8)
     table.add_column("文案", style="cyan")
+    table.add_column("语气", style="green", width=14)
     table.add_column("语音", style="dim", width=22)
 
     for log in logs:
         time = log.get("time", "")
         scene = log.get("scene", log.get("event", ""))
         text = log.get("text", log.get("llm_output", log.get("error", "")))
+        rate = log.get("rate", "")
+        pitch = log.get("pitch", "")
+        emotion = f"{rate} {pitch}".strip() if (rate or pitch) else ""
         voice = log.get("voice", "")
-        table.add_row(time, scene, text[:40], voice)
+        table.add_row(time, scene, text[:40], emotion, voice)
 
     console.print(table)
 
