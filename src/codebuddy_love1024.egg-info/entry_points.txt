@@ -1,2 +1,0 @@
-[console_scripts]
-love1024 = love1024.cli:main
