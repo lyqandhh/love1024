@@ -89,18 +89,19 @@ Love1024 读取每次会话内容，交给大模型分析，生成**贴合当前
 
 ---
 
-### 🍎 双引擎：在线 or 本地，你选
+### 🔊 三引擎：总有一款适合你
 
-Love1024 现在支持**两种语音引擎**，在安装向导或 `love1024 config` 中一键切换：
+Love1024 支持**三种语音引擎**，在安装向导或 `love1024 config` 中一键切换：
 
 | 引擎 | 特点 | 适合谁 |
 |------|------|--------|
 | 🌐 **edge-tts** | 微软在线 TTS，音色多，零配置 | 所有用户（默认） |
-| 🍎 **Qwen3-TTS MLX** | 阿里开源 TTS，本地离线运行，Apple Silicon Metal 加速 | Mac M 系列用户 |
+| 🍎 **Qwen3-TTS MLX** | 本地离线运行，Apple Silicon Metal 加速 | Mac M 系列用户 |
+| ☁️ **Qwen3-TTS 云端** | 阿里云百炼 API，24 种音色，情感丰富 | 所有用户，需百炼 API Key |
 
 **为什么要加 Qwen3-TTS？**
 
-edge-tts 很好，但它需要联网，而且情感表达靠 rate/pitch 数值，控制粒度有限。
+edge-tts 很好，但它的情感表达靠 rate/pitch 数值，控制粒度有限。
 
 Qwen3-TTS 不一样——它用**自然语言**控制情感。大模型会根据场景动态生成语气指令，比如：
 
@@ -115,9 +116,9 @@ Qwen3-TTS 不一样——它用**自然语言**控制情感。大模型会根据
                       文案: "哼...这种程度嘛，总算把配置搞对了"
 ```
 
-**完全离线、不联网、不花钱。** 在你的 Mac 上用 Metal GPU 跑推理，几秒出声。
+**云端版** 24 种音色，从二次元女友（千雪）到邻家妹妹（Nini）到沙哑烟嗓大叔（田叔），总能找到你喜欢的声音。**本地版** 完全离线、不联网、不花钱，在你的 Mac 上用 Metal GPU 跑推理。
 
-> 💡 Qwen3-TTS 是**可选功能**。没有 Apple Silicon Mac 或不想折腾的同学，edge-tts 依然是开箱即用的默认选择，体验完全不受影响。
+> 💡 Qwen3-TTS 是**可选功能**。不想折腾的同学，edge-tts 依然是开箱即用的默认选择，体验完全不受影响。
 
 ---
 
@@ -197,23 +198,23 @@ Step 5/5  设置静默力度
 ## ⚙️ 技术实现
 
 ```
-┌─────────────────────────────────────────────────┐
-│            CodeBuddy 任务完成                      │
-│               ↓ Stop Hook                         │
-│     love1024 hook（读取会话 transcript）            │
-│               ↓                                   │
-│   LLM API 分析（DeepSeek V3 / TokenHub）           │
-│               ↓ 生成场景化鼓励文案 + 语气指令        │
-│               ↓                                   │
-│    ┌──────────┴──────────┐                        │
-│    │                     │                        │
-│  edge-tts              Qwen3-TTS MLX             │
-│  （在线合成）          （本地 Metal 加速）          │
-│    │                     │                        │
-│    └──────────┬──────────┘                        │
-│               ↓                                   │
-│          afplay 播放（macOS）                      │
-└─────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────┐
+│              CodeBuddy 任务完成                         │
+│                 ↓ Stop Hook                            │
+│       love1024 hook（读取会话 transcript）               │
+│                 ↓                                      │
+│     LLM API 分析（DeepSeek V3 / 百炼 / TokenHub）       │
+│                 ↓ 生成场景化鼓励文案 + 语气指令           │
+│                 ↓                                      │
+│    ┌────────────┼────────────┐                         │
+│    │            │            │                         │
+│  edge-tts    Qwen3-TTS    Qwen3-TTS                   │
+│ （在线合成）  MLX 本地      云端(百炼)                   │
+│    │            │            │                         │
+│    └────────────┼────────────┘                         │
+│                 ↓                                      │
+│            afplay 播放（macOS）                         │
+└──────────────────────────────────────────────────────┘
 ```
 
 **核心依赖：**
@@ -221,7 +222,8 @@ Step 5/5  设置静默力度
 | 依赖 | 用途 |
 |------|------|
 | [edge-tts](https://github.com/rany2/edge-tts) | 微软免费 TTS，音色自然，支持中日双语（默认引擎） |
-| [mlx-audio](https://github.com/lucasnewman/mlx-audio) | Qwen3-TTS 的 MLX 推理引擎，Apple Silicon 本地加速（可选） |
+| [mlx-audio](https://github.com/lucasnewman/mlx-audio) | Qwen3-TTS 的 MLX 本地推理引擎，Apple Silicon 加速（可选） |
+| 阿里云百炼 API | Qwen3-TTS 云端引擎，24 种音色 + instruct 语气指令（可选） |
 | [InquirerPy](https://github.com/kazhala/InquirerPy) | 终端交互式选择向导 |
 | [rich](https://github.com/Textualize/rich) | 彩色终端输出 |
 
@@ -234,6 +236,7 @@ Step 5/5  设置静默力度
 - **macOS**（语音播放依赖系统内置的 `afplay`）
 - **Python 3.9+**
 - **LLM API Key**（推荐 [腾讯 TokenHub](https://console.cloud.tencent.com/tokenhub/apikey?regionId=1)，内部同学直接用）
+- **（可选）[阿里云百炼](https://bailian.console.aliyun.com/) API Key**：解锁 Qwen3-TTS 云端引擎（24 种音色 + 情感语气控制）
 - **（可选）Apple Silicon Mac + mlx-audio**：解锁 Qwen3-TTS 本地离线引擎
 
 ---
