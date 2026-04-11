@@ -233,6 +233,13 @@ def _step_llm_api(cfg: dict) -> dict:
     else:
         base_url = api_provider
 
+    if base_url == "https://tokenhub.tencentmaas.com/v1":
+        console.print(
+            "\n[bold yellow]💡 TokenHub API Key 获取地址：[/bold yellow]\n"
+            "[bold cyan]https://console.cloud.tencent.com/tokenhub/apikey?regionId=1[/bold cyan]\n"
+            "[dim]打开链接 → 新建 API Key → 复制后粘贴到下方[/dim]\n"
+        )
+
     api_key = inquirer.secret(
         message="输入 API Key：",
         default=cfg.get("llm", {}).get("api_key", ""),
