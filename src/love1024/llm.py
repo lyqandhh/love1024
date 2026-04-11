@@ -27,7 +27,7 @@ def ask_llm(
             {"role": "user", "content": f"Agent近期对话内容：\n{conversation_text}"},
         ],
         "max_tokens": 60,
-        "temperature": 0.8,
+        "temperature": 1.1,
         "stream": False,
     }).encode("utf-8")
 
