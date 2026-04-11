@@ -2,6 +2,7 @@
 
 import os
 import sys
+from typing import Optional, List
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -14,7 +15,7 @@ else:
 PRESETS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
-def get_preset_names() -> list[str]:
+def get_preset_names() -> List[str]:
     """获取所有可用的预设名称列表"""
     names = []
     for f in sorted(os.listdir(PRESETS_DIR)):
@@ -23,7 +24,7 @@ def get_preset_names() -> list[str]:
     return names
 
 
-def load_preset(name: str) -> dict | None:
+def load_preset(name: str) -> Optional[dict]:
     """加载指定名称的预设，返回 dict 或 None"""
     path = os.path.join(PRESETS_DIR, f"{name}.toml")
     if not os.path.exists(path):
@@ -37,7 +38,7 @@ def load_preset(name: str) -> dict | None:
         return None
 
 
-def get_all_presets() -> list[dict]:
+def get_all_presets() -> List[dict]:
     """获取所有预设的完整信息列表"""
     presets = []
     for name in get_preset_names():
@@ -47,7 +48,7 @@ def get_all_presets() -> list[dict]:
     return presets
 
 
-def get_preset_choices() -> list[dict]:
+def get_preset_choices() -> List[dict]:
     """获取用于 InquirerPy 选择列表的预设选项"""
     choices = []
     for preset in get_all_presets():

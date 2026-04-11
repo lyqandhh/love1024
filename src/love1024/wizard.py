@@ -1,5 +1,6 @@
 """交互式安装向导 - 彩色终端 TUI 向导流程"""
 
+from typing import Optional
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
@@ -117,7 +118,7 @@ def _handle_existing_config() -> str:
     return action
 
 
-def _handle_old_config_migration() -> dict | None:
+def _handle_old_config_migration() -> Optional[dict]:
     """处理旧版配置迁移"""
     console.print(Panel(
         "[yellow]检测到旧版配置文件[/yellow]\n"

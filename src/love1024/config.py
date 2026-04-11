@@ -2,6 +2,7 @@
 
 import os
 import sys
+from typing import Optional
 
 # TOML 读取：Python 3.11+ 内置 tomllib，3.10 用 tomli
 if sys.version_info >= (3, 11):
@@ -103,7 +104,7 @@ def save_config(cfg: dict):
         tomli_w.dump(cfg, f)
 
 
-def migrate_old_config() -> dict | None:
+def migrate_old_config() -> Optional[dict]:
     """
     迁移旧版 key=value 配置文件到新 TOML 格式。
     返回迁移后的配置 dict，如果无旧配置则返回 None。

@@ -17,7 +17,7 @@
 
 ```bash
 # 克隆或下载本仓库后，进入包目录
-cd packages/codebuddy-love1024
+cd /codebuddy-love1024
 
 # macOS 使用 pip3（推荐）
 pip3 install -e . --break-system-packages
