@@ -11,11 +11,12 @@ def ask_llm(
     api_key: str,
     base_url: str = "https://tokenhub.tencentmaas.com/v1",
     model: str = "deepseek-v3.2",
-    timeout: int = 10,
+    timeout: int = 12,
 ) -> str:
     """
     调用 LLM 生成播报文案。
     返回模型输出文本，失败返回空字符串。
+    注意：CodeBuddy Hook 超时为 15s，需在此之内完成 LLM + TTS。
     """
     if not api_key:
         return ""
@@ -26,9 +27,10 @@ def ask_llm(
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": f"Agent近期对话内容：\n{conversation_text}"},
         ],
-        "max_tokens": 60,
+        "max_tokens": 100,
         "temperature": 1.1,
         "stream": False,
+        "enable_thinking": False,  # 关闭思考模式（Qwen3.5 等），加速响应
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -53,7 +55,7 @@ def verify_connection(
     api_key: str,
     base_url: str = "https://tokenhub.tencentmaas.com/v1",
     model: str = "deepseek-v3.2",
-    timeout: int = 10,
+    timeout: int = 20,
 ) -> tuple[bool, str]:
     """
     验证 LLM API 连通性。
