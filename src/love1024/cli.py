@@ -32,6 +32,10 @@ def main():
     # voices - 语音列表
     subparsers.add_parser("voices", help="查看可用的语音列表")
 
+    # on/off - 开关语音播报
+    subparsers.add_parser("on", help="开启语音播报")
+    subparsers.add_parser("off", help="关闭语音播报")
+
     # install-hook - Hook 注册
     subparsers.add_parser("install-hook", help="获取 CodeBuddy Hook 注册配置片段")
 
@@ -56,6 +60,10 @@ def main():
         _cmd_log(args.count, args.clear)
     elif args.command == "voices":
         _cmd_voices()
+    elif args.command == "on":
+        _cmd_toggle(True)
+    elif args.command == "off":
+        _cmd_toggle(False)
     elif args.command == "install-hook":
         _cmd_install_hook()
     elif args.command == "uninstall":
@@ -181,6 +189,34 @@ def _cmd_voices():
         table.add_row(v, lang)
 
     console.print(table)
+
+
+def _cmd_toggle(enable: bool):
+    from rich.console import Console
+    from love1024.config import load_config, save_config, config_exists
+
+    console = Console()
+
+    if not config_exists():
+        console.print("[yellow]尚未配置，请先运行: love1024 setup[/yellow]")
+        return
+
+    cfg = load_config()
+    current = cfg.get("behavior", {}).get("enabled", True)
+
+    if enable == current:
+        status = "[green]开启[/green]" if enable else "[dim]关闭[/dim]"
+        console.print(f"语音播报已经是 {status} 状态，无需操作。")
+        return
+
+    cfg["behavior"]["enabled"] = enable
+    save_config(cfg)
+
+    if enable:
+        console.print("[bold green]✅ 语音播报已开启！[/bold green]")
+    else:
+        console.print("[bold yellow]🔇 语音播报已关闭，鼓励师进入静默模式。[/bold yellow]")
+        console.print("[dim]重新开启请运行: love1024 on[/dim]")
 
 
 def _cmd_install_hook():

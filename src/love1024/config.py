@@ -48,6 +48,7 @@ def get_default_config() -> dict:
             "custom_prompt": "",
         },
         "behavior": {
+            "enabled": True,
             "silent_level": 2,
             "log_enabled": True,
         },

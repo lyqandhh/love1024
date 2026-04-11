@@ -58,6 +58,11 @@ def run_hook():
     personality = cfg.get("personality", {})
     behavior = cfg.get("behavior", {})
 
+    # 开关检查：disabled 时直接跳过
+    if not behavior.get("enabled", True):
+        _output_continue()
+        return 0
+
     api_key = llm_cfg.get("api_key", "")
     if not api_key:
         _output_continue()
