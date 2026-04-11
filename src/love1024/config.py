@@ -33,12 +33,16 @@ def get_default_config() -> dict:
             "model": "deepseek-v3.2",
         },
         "voice": {
+            "tts_engine": "edge-tts",  # "edge-tts" | "qwen3-tts"
             "zh_voice": "zh-CN-XiaoyiNeural",
             "zh_rate": "+0%",
             "zh_pitch": "+0Hz",
             "ja_voice": "ja-JP-NanamiNeural",
             "ja_rate": "-20%",
             "ja_pitch": "+8Hz",
+            # Qwen3-TTS 配置（仅 tts_engine="qwen3-tts" 时生效）
+            "qwen3_model": "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit",
+            "qwen3_speaker": "Vivian",
         },
         "personality": {
             "style": "sweet",
@@ -147,10 +151,17 @@ def migrate_old_config() -> Optional[dict]:
 def get_hook_command() -> str:
     """获取 Hook 命令路径（love1024 hook 的完整路径）"""
     import shutil
+    # 优先使用虚拟环境中的 love1024（支持 MLX 加速）
+    venv_love1024 = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))))),
+        "qwen3-tts-env", "bin", "love1024"
+    )
+    if os.path.exists(venv_love1024):
+        return f"{venv_love1024} hook"
     path = shutil.which("love1024")
     if path:
         return f"{path} hook"
-    # 降级：直接用命令名
     return "love1024 hook"
 
 
@@ -182,9 +193,7 @@ def get_hook_register_command() -> str:
     生成一条可在终端直接执行的 Python 命令，
     自动读取 ~/.codebuddy/settings.json，合并 love1024 hook 配置后写回。
     """
-    import shutil
-    love1024_cmd = shutil.which("love1024") or "love1024"
-    hook_cmd = f"{love1024_cmd} hook"
+    hook_cmd = get_hook_command()
 
     script = (
         "import json, os, sys; "

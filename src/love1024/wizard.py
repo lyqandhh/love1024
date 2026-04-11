@@ -16,7 +16,10 @@ from love1024.config import (
 )
 from love1024.presets import get_all_presets, load_preset
 from love1024.llm import verify_connection
-from love1024.tts import preview_voice, check_edge_tts, check_afplay, get_zh_ja_voices
+from love1024.tts import (
+    preview_voice, check_edge_tts, check_afplay, get_zh_ja_voices,
+    check_qwen3_tts, get_qwen3_speakers, QWEN3_MODELS,
+)
 
 console = Console()
 
@@ -273,8 +276,97 @@ def _step_llm_api(cfg: dict) -> dict:
 
 
 def _step_voice(cfg: dict) -> dict:
-    """Step 4: 语音选择"""
+    """Step 4: 语音选择（支持引擎切换）"""
     console.print("\n[bold cyan]Step 4/5[/bold cyan] 语音选择\n")
+
+    # 检测可用引擎
+    has_edge = check_edge_tts()
+    has_qwen3 = check_qwen3_tts()
+
+    engine_choices = []
+    if has_edge:
+        engine_choices.append({"name": "🌐 edge-tts（在线，需联网，音色多）", "value": "edge-tts"})
+    if has_qwen3:
+        engine_choices.append({"name": "🍎 Qwen3-TTS MLX（本地离线，Apple Silicon 加速，情感丰富）", "value": "qwen3-tts"})
+    if not has_edge and not has_qwen3:
+        console.print("[red]未检测到任何 TTS 引擎！请安装 edge-tts 或 mlx_audio[/red]")
+        return cfg
+
+    # 只有一个引擎时直接使用
+    if len(engine_choices) == 1:
+        engine = engine_choices[0]["value"]
+        console.print(f"[dim]使用 TTS 引擎: {engine}[/dim]")
+    else:
+        current_engine = cfg.get("voice", {}).get("tts_engine", "edge-tts")
+        engine = inquirer.select(
+            message="选择语音合成引擎：",
+            choices=engine_choices,
+            default=current_engine,
+        ).execute()
+
+    cfg["voice"]["tts_engine"] = engine
+
+    if engine == "qwen3-tts":
+        cfg = _step_voice_qwen3(cfg)
+    else:
+        cfg = _step_voice_edge(cfg)
+
+    return cfg
+
+
+def _step_voice_qwen3(cfg: dict) -> dict:
+    """Qwen3-TTS 语音配置"""
+    owner = cfg.get("personality", {}).get("owner_name", "主人")
+
+    # 选择模型
+    model_choices = [
+        {"name": f"{m['desc']}  ({m['name'].split('/')[-1]})", "value": m["name"]}
+        for m in QWEN3_MODELS
+    ]
+    current_model = cfg.get("voice", {}).get(
+        "qwen3_model", "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit"
+    )
+    qwen3_model = inquirer.select(
+        message="选择 Qwen3-TTS 模型：",
+        choices=model_choices,
+        default=current_model,
+    ).execute()
+    cfg["voice"]["qwen3_model"] = qwen3_model
+
+    # 选择说话人
+    speakers = get_qwen3_speakers()
+    speaker_choices = [
+        {"name": f"{s['name']}  ({s['lang']} - {s['desc']})", "value": s["name"]}
+        for s in speakers
+    ]
+    current_speaker = cfg.get("voice", {}).get("qwen3_speaker", "Vivian")
+
+    console.print("\n[dim]提示：选择后会立即播放试听（首次需下载模型），不满意可以重新选。[/dim]\n")
+    while True:
+        speaker = inquirer.select(
+            message="选择说话人（选完立即试听）：",
+            choices=speaker_choices,
+            default=current_speaker,
+        ).execute()
+        console.print("[dim]正在生成语音（首次加载模型可能较慢）...[/dim]")
+        preview_voice(
+            f"{owner}，太棒了，代码写得好棒！继续加油哦！",
+            engine="qwen3-tts",
+            qwen3_model=qwen3_model,
+            qwen3_speaker=speaker,
+        )
+        satisfied = inquirer.confirm(message="满意这个声音吗？", default=True).execute()
+        if satisfied:
+            break
+        console.print("[dim]好的，重新选一个试试～[/dim]\n")
+
+    cfg["voice"]["qwen3_speaker"] = speaker
+    console.print(f"[green]语音设置完成: Qwen3-TTS / {speaker}[/green]")
+    return cfg
+
+
+def _step_voice_edge(cfg: dict) -> dict:
+    """edge-tts 语音配置（原有逻辑）"""
 
     if not check_edge_tts():
         console.print("[yellow]⚠️ edge-tts 未安装，正在安装...[/yellow]")
@@ -396,15 +488,27 @@ def _step_test_voice(cfg: dict):
     do_test = inquirer.confirm(message="🎤 播放测试语音？", default=True).execute()
     if do_test:
         owner = cfg.get("personality", {}).get("owner_name", "主人")
-        voice = cfg.get("voice", {}).get("zh_voice", "zh-CN-XiaoyiNeural")
-        rate = cfg.get("voice", {}).get("zh_rate", "+0%")
-        pitch = cfg.get("voice", {}).get("zh_pitch", "+0Hz")
+        engine = cfg.get("voice", {}).get("tts_engine", "edge-tts")
+        text = f"{owner}，love1024 安装成功啦！以后每次完成任务都会鼓励你哦！"
+
         console.print("[dim]正在生成语音...[/dim]")
-        ok = preview_voice(f"{owner}，love1024 安装成功啦！以后每次完成任务都会鼓励你哦！", voice, rate, pitch)
+        if engine == "qwen3-tts":
+            ok = preview_voice(
+                text,
+                engine="qwen3-tts",
+                qwen3_model=cfg.get("voice", {}).get("qwen3_model", ""),
+                qwen3_speaker=cfg.get("voice", {}).get("qwen3_speaker", "Vivian"),
+            )
+        else:
+            voice = cfg.get("voice", {}).get("zh_voice", "zh-CN-XiaoyiNeural")
+            rate = cfg.get("voice", {}).get("zh_rate", "+0%")
+            pitch = cfg.get("voice", {}).get("zh_pitch", "+0Hz")
+            ok = preview_voice(text, voice, rate, pitch)
+
         if ok:
             console.print("[green]🎵 播放完成！[/green]")
         else:
-            console.print("[red]播放失败，请检查 edge-tts 和网络连接[/red]")
+            console.print("[red]播放失败，请检查 TTS 引擎配置[/red]")
 
 
 def _step_finish():
@@ -415,7 +519,14 @@ def _step_finish():
     table.add_column("状态", style="green")
     table.add_row("配置文件", "~/.config/love1024/config.toml ✅")
     table.add_row("Hook 注册", "✅ 已注册" if check_hook_registered() else "⚠️ 待手动注册")
-    table.add_row("语音引擎", "✅ edge-tts" if check_edge_tts() else "❌ 未安装")
+    edge_ok = check_edge_tts()
+    qwen3_ok = check_qwen3_tts()
+    engines = []
+    if edge_ok:
+        engines.append("edge-tts")
+    if qwen3_ok:
+        engines.append("Qwen3-TTS MLX")
+    table.add_row("语音引擎", f"✅ {' / '.join(engines)}" if engines else "❌ 未安装")
     console.print(table)
 
     console.print()
@@ -446,12 +557,16 @@ def run_partial_config():
         owner = cfg.get("personality", {}).get("owner_name", "主人")
         zh_ratio = cfg.get("personality", {}).get("zh_ratio", 90)
         voice = cfg.get("voice", {}).get("zh_voice", "-")
+        tts_engine = cfg.get("voice", {}).get("tts_engine", "edge-tts")
+        engine_display = tts_engine
+        if tts_engine == "qwen3-tts":
+            engine_display = f"Qwen3-TTS ({cfg.get('voice', {}).get('qwen3_speaker', 'Vivian')})"
         level_map = {1: "话唠", 2: "适中", 3: "安静", 4: "专注"}
         level = level_map.get(cfg.get("behavior", {}).get("silent_level", 2), "适中")
         api_key = cfg.get("llm", {}).get("api_key", "")
         key_display = (api_key[:4] + "****" + api_key[-4:]) if len(api_key) > 8 else ("未设置" if not api_key else api_key)
 
-        console.print(f"\n[dim]当前：风格=[cyan]{style}[/cyan]  称呼=[cyan]{owner}[/cyan]  中文比例=[cyan]{zh_ratio}%[/cyan]  语音=[cyan]{voice}[/cyan]  静默=[cyan]{level}[/cyan]  Key=[cyan]{key_display}[/cyan][/dim]\n")
+        console.print(f"\n[dim]当前：风格=[cyan]{style}[/cyan]  称呼=[cyan]{owner}[/cyan]  中文比例=[cyan]{zh_ratio}%[/cyan]  引擎=[cyan]{engine_display}[/cyan]  静默=[cyan]{level}[/cyan]  Key=[cyan]{key_display}[/cyan][/dim]\n")
 
         action = inquirer.select(
             message="选择要修改的项目：",
@@ -459,7 +574,7 @@ def run_partial_config():
                 {"name": "🎨 切换鼓励师风格", "value": "style"},
                 {"name": "👤 修改称呼 / 中日比例", "value": "owner"},
                 {"name": "🔑 修改 API Key / 模型", "value": "llm"},
-                {"name": "🎤 更换语音", "value": "voice"},
+                {"name": "🎤 更换语音 / 切换 TTS 引擎", "value": "voice"},
                 {"name": "🔇 调整静默力度", "value": "silent"},
                 Separator(),
                 {"name": "💾 保存并退出", "value": "save"},

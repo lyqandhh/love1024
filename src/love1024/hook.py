@@ -57,6 +57,7 @@ def run_hook():
     voice_cfg = cfg.get("voice", {})
     personality = cfg.get("personality", {})
     behavior = cfg.get("behavior", {})
+    tts_engine = voice_cfg.get("tts_engine", "edge-tts")
 
     # 开关检查：disabled 时直接跳过
     if not behavior.get("enabled", True):
@@ -68,7 +69,7 @@ def run_hook():
         _output_continue()
         return 0
 
-    # 5. 构建 System Prompt
+    # 5. 构建 System Prompt（根据 TTS 引擎注入不同格式规则）
     system_prompt = build_system_prompt(
         style=personality.get("style", "sweet"),
         owner_zh=personality.get("owner_name", "主人"),
@@ -76,6 +77,7 @@ def run_hook():
         zh_ratio=personality.get("zh_ratio", 90),
         silent_level=behavior.get("silent_level", 2),
         custom_prompt=personality.get("custom_prompt", ""),
+        tts_engine=tts_engine,
     )
 
     # 6. 调用 LLM
@@ -98,42 +100,49 @@ def run_hook():
         _output_continue()
         return 0
 
-    # 8. 解析语言、情绪参数、文案
-    # 支持两种格式：
-    #   新格式：zh|+10%|+5Hz|文案
-    #   旧格式：zh|文案（兼容旧 preset）
+    # 8. 解析 LLM 输出
+    # edge-tts 格式：zh|+10%|+5Hz|文案  或  zh|文案
+    # qwen3-tts 格式：zh|语气指令|文案  或  zh|文案
     parts = voice_text.split("|")
 
     def _valid_rate(s: str) -> bool:
-        """检查 rate 格式合法性，如 +10%、-5%、+0%"""
         s = s.strip()
         return s.endswith("%") and len(s) >= 2
 
     def _valid_pitch(s: str) -> bool:
-        """检查 pitch 格式合法性，如 +5Hz、-2Hz、+0Hz"""
         s = s.strip()
         return s.endswith("Hz") and len(s) >= 3
 
-    if len(parts) == 4 and _valid_rate(parts[1]) and _valid_pitch(parts[2]):
-        # 新格式：zh|rate|pitch|文案
-        lang = parts[0].strip().lower()
-        dyn_rate = parts[1].strip()
-        dyn_pitch = parts[2].strip()
-        text = parts[3].strip()
-    elif len(parts) == 2:
-        # 旧格式：zh|文案
-        lang = parts[0].strip().lower()
-        dyn_rate = None
-        dyn_pitch = None
-        text = parts[1].strip()
-    else:
-        # 兜底：整体当作中文文案
-        lang = "zh"
-        dyn_rate = None
-        dyn_pitch = None
-        text = voice_text.strip()
+    lang = "zh"
+    text = voice_text.strip()
+    dyn_rate = None
+    dyn_pitch = None
+    qwen3_instruct = ""
 
-    # 9. 根据语言选语音参数，动态值优先，无则降级到配置默认值
+    if tts_engine == "qwen3-tts":
+        # Qwen3-TTS 格式解析
+        if len(parts) == 3:
+            # zh|语气指令|文案
+            lang = parts[0].strip().lower()
+            qwen3_instruct = parts[1].strip()
+            text = parts[2].strip()
+        elif len(parts) == 2:
+            # zh|文案（无语气指令）
+            lang = parts[0].strip().lower()
+            text = parts[1].strip()
+        # else: 兜底用整段文本
+    else:
+        # edge-tts 格式解析
+        if len(parts) == 4 and _valid_rate(parts[1]) and _valid_pitch(parts[2]):
+            lang = parts[0].strip().lower()
+            dyn_rate = parts[1].strip()
+            dyn_pitch = parts[2].strip()
+            text = parts[3].strip()
+        elif len(parts) == 2:
+            lang = parts[0].strip().lower()
+            text = parts[1].strip()
+
+    # 9. 根据语言选语音参数（edge-tts 用）
     if lang == "ja":
         voice = voice_cfg.get("ja_voice", "ja-JP-NanamiNeural")
         rate = dyn_rate if dyn_rate else voice_cfg.get("ja_rate", "-20%")
@@ -143,17 +152,29 @@ def run_hook():
         rate = dyn_rate if dyn_rate else voice_cfg.get("zh_rate", "+0%")
         pitch = dyn_pitch if dyn_pitch else voice_cfg.get("zh_pitch", "+0Hz")
 
-    # 10. 记录并播报
+    # 10. Qwen3-TTS 引擎配置
+    qwen3_model = voice_cfg.get("qwen3_model", "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit")
+    qwen3_speaker = voice_cfg.get("qwen3_speaker", "Vivian")
+
+    # 11. 记录并播报
     write_log({
         "session_id": session_id,
         "cwd": cwd,
         "last_text": conversation[:100],
         "text": text,
-        "voice": voice,
-        "rate": rate,
-        "pitch": pitch,
+        "voice": voice if tts_engine == "edge-tts" else f"qwen3:{qwen3_speaker}",
+        "rate": rate if tts_engine == "edge-tts" else "",
+        "pitch": pitch if tts_engine == "edge-tts" else "",
+        "instruct": qwen3_instruct if tts_engine == "qwen3-tts" else "",
+        "tts_engine": tts_engine,
     })
-    speak(text, voice, rate, pitch)
+    speak(
+        text, voice, rate, pitch,
+        engine=tts_engine,
+        qwen3_model=qwen3_model,
+        qwen3_speaker=qwen3_speaker,
+        qwen3_instruct=qwen3_instruct,
+    )
 
     _output_continue()
     return 0

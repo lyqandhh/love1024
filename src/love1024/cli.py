@@ -103,21 +103,34 @@ def _cmd_test(text: str = ""):
 
     cfg = load_config()
     owner = cfg.get("personality", {}).get("owner_name", "主人")
-    voice = cfg.get("voice", {}).get("zh_voice", "zh-CN-XiaoyiNeural")
-    rate = cfg.get("voice", {}).get("zh_rate", "+0%")
-    pitch = cfg.get("voice", {}).get("zh_pitch", "+0Hz")
+    engine = cfg.get("voice", {}).get("tts_engine", "edge-tts")
 
     if not text:
         text = f"{owner}，你今天的代码写得太棒了！继续加油！"
 
-    console.print(f"[dim]语音: {voice} | 文本: {text}[/dim]")
-    console.print("[dim]正在生成...[/dim]")
+    if engine == "qwen3-tts":
+        qwen3_model = cfg.get("voice", {}).get("qwen3_model", "")
+        qwen3_speaker = cfg.get("voice", {}).get("qwen3_speaker", "Vivian")
+        console.print(f"[dim]引擎: Qwen3-TTS MLX | 说话人: {qwen3_speaker} | 文本: {text}[/dim]")
+        console.print("[dim]正在生成...[/dim]")
+        ok = preview_voice(
+            text,
+            engine="qwen3-tts",
+            qwen3_model=qwen3_model,
+            qwen3_speaker=qwen3_speaker,
+        )
+    else:
+        voice = cfg.get("voice", {}).get("zh_voice", "zh-CN-XiaoyiNeural")
+        rate = cfg.get("voice", {}).get("zh_rate", "+0%")
+        pitch = cfg.get("voice", {}).get("zh_pitch", "+0Hz")
+        console.print(f"[dim]引擎: edge-tts | 语音: {voice} | 文本: {text}[/dim]")
+        console.print("[dim]正在生成...[/dim]")
+        ok = preview_voice(text, voice, rate, pitch)
 
-    ok = preview_voice(text, voice, rate, pitch)
     if ok:
         console.print("[green]✅ 播放完成！[/green]")
     else:
-        console.print("[red]❌ 播放失败，请检查 edge-tts 和网络连接[/red]")
+        console.print("[red]❌ 播放失败，请检查 TTS 引擎配置[/red]")
 
 
 def _cmd_hook():
@@ -153,9 +166,17 @@ def _cmd_log(count: int, clear: bool):
         time = log.get("time", "")
         scene = log.get("scene", log.get("event", ""))
         text = log.get("text", log.get("llm_output", log.get("error", "")))
-        rate = log.get("rate", "")
-        pitch = log.get("pitch", "")
-        emotion = f"{rate} {pitch}".strip() if (rate or pitch) else ""
+        engine = log.get("tts_engine", "")
+
+        # 语气列：Qwen3 显示 instruct，edge-tts 显示 rate/pitch
+        instruct = log.get("instruct", "")
+        if instruct:
+            emotion = instruct[:12]
+        else:
+            rate = log.get("rate", "")
+            pitch = log.get("pitch", "")
+            emotion = f"{rate} {pitch}".strip() if (rate or pitch) else ""
+
         voice = log.get("voice", "")
         table.add_row(time, scene, text[:40], emotion, voice)
 
