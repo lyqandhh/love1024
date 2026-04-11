@@ -4,71 +4,78 @@
 
 ## ✨ 功能特性
 
-- 🎤 **智能语音播报** - 感知 CodeBuddy 会话内容，AI 生成场景化鼓励文案并语音播放
-- 🎨 **多种鼓励风格** - 甜美可爱、傲娇、PUA 大师、知性温柔、元气满满，总有一款适合你
-- 🔧 **交互式安装** - 彩色终端向导，小白也能轻松配置
-- 🗣️ **丰富语音选择** - 中文/日语多种音色，可调语速和音调
-- 🤫 **静默力度控制** - 话唠到专注模式，灵活控制播报频率
-- 📝 **播报日志** - 记录每次播报内容，随时回顾
+- 🎤 **智能语音播报** - 感知会话内容，AI 生成场景化鼓励文案并语音播放
+- 🎭 **6 种鼓励风格** - 甜美、傲娇、PUA、知性、元气、台湾甜心
+- 🔊 **3 种语音引擎** - edge-tts 在线 / Qwen3-TTS 本地 MLX / Qwen3-TTS 云端
+- 🎨 **AI 情感语气** - Qwen3-TTS 引擎下，大模型动态生成语气指令控制语音情感
+- 🗣️ **丰富音色** - edge-tts 中日双语音色 + Qwen3 云端 24 种个性音色
+- 🤫 **4 档静默力度** - 话唠 → 适中 → 安静 → 专注，灵活控制播报频率
+- 🔧 **交互式向导** - 彩色终端 TUI，5 步完成全部配置
+- 📝 **播报日志** - JSONL 格式记录每次播报，随时回顾
+
+## 🔊 三种语音引擎
+
+| 引擎 | 特点 | 适合场景 |
+|------|------|----------|
+| 🌐 **edge-tts** | 微软在线 TTS，零配置，音色多 | 所有用户（默认） |
+| 🍎 **Qwen3-TTS MLX** | 本地离线，Apple Silicon Metal 加速 | Mac M 系列用户 |
+| ☁️ **Qwen3-TTS 云端** | 阿里云百炼 API，24 种音色 | 所有用户，需百炼 Key |
+
+**Qwen3-TTS 的核心优势**：用自然语言控制情感，大模型根据场景动态生成语气指令——
+
+```
+修完隐蔽 Bug  →  语气: "用惊喜又佩服的语气"   文案: "这个Bug藏得这么深都被你找出来了~"
+深夜推代码    →  语气: "用温柔关怀的语气"       文案: "辛苦了，今天也很努力呢"
+傲娇风格     →  语气: "用傲娇不屑暗含关心的语气" 文案: "哼...总算把配置搞对了"
+```
+
+> 💡 Qwen3-TTS 是可选功能，不装也完全不影响使用，edge-tts 开箱即用。
+
+## 🎭 6 种鼓励师风格
+
+| 风格 | 性格 | 示例台词 |
+|------|------|---------|
+| 💕 甜美可爱 | 温柔甜美小天使 | "主人太厉害了，代码写得好棒！" |
+| 😤 傲娇 | 嘴硬心软 | "哼，不是因为想夸你才说的…" |
+| 🎭 PUA 大师 | 先抑后扬 | "就这？…开玩笑的，其实很厉害！" |
+| 🌸 知性温柔 | 沉稳优雅 | "又完成了一个里程碑，值得记录" |
+| ⚡ 元气满满 | 活力四射 | "冲鸭！！主人是最棒的！！" |
+| 🧋 台湾甜心 | 软糯嗲嗲 | "哇～哥哥你好厉害哦～" |
 
 ## 📦 安装
 
-> **当前为开发版本，尚未发布到 PyPI，请使用本地安装方式。**
-
 ```bash
-# 克隆或下载本仓库后，进入包目录
-cd /codebuddy-love1024
+# 从工蜂安装
+pip3 install git+ssh://git@git.woa.com/manddoxli/love1024.git --break-system-packages
 
-# macOS 使用 pip3（推荐）
-pip3 install -e . --break-system-packages
+# 刷新命令缓存
+rehash
 
-# 或使用 venv 隔离安装
-python3 -m venv .venv && source .venv/bin/activate
-pip3 install -e .
-```
-
-> **注意**：macOS 系统中命令为 `pip3` 而非 `pip`。
-
-## 🚀 快速开始
-
-### 1. 运行安装向导
-
-```bash
+# 运行安装向导
 love1024 setup
 ```
 
-交互式向导会引导你完成：
-- 选择鼓励师风格（甜美/傲娇/PUA/知性/元气）
-- 设置称呼（主人/小哥哥/大佬...）
-- 配置大模型 API（自动验证连通性）
-- 选择语音并试听
-- 设置静默力度
-- 注册 CodeBuddy Hook
-
-### 2. 测试语音
+## 🚀 快速开始
 
 ```bash
-love1024 test
+love1024 setup    # 交互式向导：风格 → 称呼 → API → 语音引擎/音色 → 静默力度
+love1024 test     # 测试语音播放
+love1024 config   # 随时修改任意配置项
 ```
 
-### 3. 查看播报日志
-
-```bash
-love1024 log
-```
+向导完成后**重启 CodeBuddy** 即可生效。
 
 ## 🎛️ 命令一览
 
 | 命令 | 说明 |
 |------|------|
 | `love1024 setup` | 交互式安装向导 |
-| `love1024 on` | 开启语音播报 |
-| `love1024 off` | 关闭语音播报（静默模式） |
-| `love1024 config` | 修改配置 |
+| `love1024 config` | 修改配置（风格/引擎/音色/API 等） |
 | `love1024 test` | 播放测试语音 |
+| `love1024 on` / `off` | 开启/关闭语音播报 |
 | `love1024 voices` | 查看可用语音列表 |
 | `love1024 log` | 查看播报历史 |
-| `love1024 install-hook` | 获取 Hook 注册配置 |
+| `love1024 install-hook` | 获取 Hook 注册命令 |
 | `love1024 uninstall` | 卸载并清理配置 |
 
 ## ⚙️ 配置文件
@@ -78,46 +85,48 @@ love1024 log
 ```toml
 [llm]
 api_key = "sk-xxx"
-base_url = "https://tokenhub.tencentmaas.com/v1"
-model = "deepseek-v3.2"
+base_url = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+model = "deepseek-v3"
 
 [voice]
+tts_engine = "qwen3-cloud"          # "edge-tts" | "qwen3-tts" | "qwen3-cloud"
+# edge-tts 配置
 zh_voice = "zh-CN-XiaoyiNeural"
 ja_voice = "ja-JP-NanamiNeural"
+# Qwen3-TTS MLX 本地配置
+qwen3_model = "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit"
+qwen3_speaker = "Vivian"
+# Qwen3-TTS 云端配置
+qwen3_cloud_api_key = "sk-xxx"
+qwen3_cloud_voice = "Cherry"
+qwen3_cloud_model = "qwen3-tts-instruct-flash"
 
 [personality]
-style = "sweet"
+style = "sweet"                     # sweet|tsundere|pua|gentle|energetic|taiwan
 owner_name = "主人"
 zh_ratio = 90
 
 [behavior]
-silent_level = 2
+silent_level = 2                    # 1=话唠 2=适中 3=安静 4=专注
+enabled = true
 ```
-
-## 🎭 鼓励师风格
-
-| 风格 | 说明 | 示例 |
-|------|------|------|
-| 甜美可爱 | 温柔甜美，像小天使 | "主人太厉害了，代码写得好棒！" |
-| 傲娇 | 嘴硬心软的鼓励 | "哼，不是因为想夸你才说的..." |
-| PUA 大师 | 先抑后扬的激励 | "就这？...开玩笑的，其实很厉害！" |
-| 知性温柔 | 沉稳优雅的肯定 | "又完成了一个里程碑，值得记录" |
-| 元气满满 | 充满活力的打气 | "冲鸭！！主人是最棒的！！" |
 
 ## 🔇 静默力度
 
-| 级别 | 名称 | 说明 |
-|------|------|------|
-| 1 | 话唠 | 几乎每次回复都播报 |
-| 2 | 适中 | 仅在任务完成时播报（默认） |
-| 3 | 安静 | 仅在重要里程碑时播报 |
-| 4 | 专注 | 仅在明确的阶段完成时播报 |
+| 级别 | 模式 | 播报时机 |
+|:----:|------|---------|
+| 1 | 🗣️ 话唠 | 几乎每次回复都播报 |
+| 2 | ⚖️ 适中 | 仅在任务完成时（默认） |
+| 3 | 🤫 安静 | 仅在重要里程碑时 |
+| 4 | 🎯 专注 | 仅在明确阶段完成时 |
 
 ## 🖥️ 系统要求
 
-- macOS（使用 afplay 播放音频）
-- Python 3.10+
-- 网络连接（用于 LLM API 和 edge-tts）
+- **macOS**（使用 afplay 播放音频）
+- **Python 3.9+**
+- **LLM API Key**（腾讯 TokenHub / 阿里云百炼 / DeepSeek 等）
+- （可选）Apple Silicon + `mlx-audio`：Qwen3-TTS 本地引擎
+- （可选）阿里云百炼 API Key：Qwen3-TTS 云端引擎
 
 ## 📄 License
 
