@@ -79,7 +79,7 @@ def build_system_prompt(
     silent_rule = SILENT_RULES.get(silent_level, SILENT_RULES[2])
 
     # 根据 TTS 引擎选择参数规则
-    if tts_engine == "qwen3-tts":
+    if tts_engine in ("qwen3-tts", "qwen3-cloud"):
         voice_param_rules = VOICE_PARAM_RULES_QWEN3
         output_patch = OUTPUT_FORMAT_PATCH_QWEN3
     else:

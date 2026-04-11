@@ -119,6 +119,17 @@ def _cmd_test(text: str = ""):
             qwen3_model=qwen3_model,
             qwen3_speaker=qwen3_speaker,
         )
+    elif engine == "qwen3-cloud":
+        cloud_voice = cfg.get("voice", {}).get("qwen3_cloud_voice", "Cherry")
+        cloud_key = cfg.get("voice", {}).get("qwen3_cloud_api_key", "")
+        console.print(f"[dim]引擎: Qwen3-TTS 云端 | 音色: {cloud_voice} | 文本: {text}[/dim]")
+        console.print("[dim]正在生成...[/dim]")
+        ok = preview_voice(
+            text,
+            engine="qwen3-cloud",
+            qwen3_cloud_api_key=cloud_key,
+            qwen3_cloud_voice=cloud_voice,
+        )
     else:
         voice = cfg.get("voice", {}).get("zh_voice", "zh-CN-XiaoyiNeural")
         rate = cfg.get("voice", {}).get("zh_rate", "+0%")

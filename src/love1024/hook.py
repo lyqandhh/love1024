@@ -119,7 +119,7 @@ def run_hook():
     dyn_pitch = None
     qwen3_instruct = ""
 
-    if tts_engine == "qwen3-tts":
+    if tts_engine in ("qwen3-tts", "qwen3-cloud"):
         # Qwen3-TTS 格式解析
         if len(parts) == 3:
             # zh|语气指令|文案
@@ -152,20 +152,30 @@ def run_hook():
         rate = dyn_rate if dyn_rate else voice_cfg.get("zh_rate", "+0%")
         pitch = dyn_pitch if dyn_pitch else voice_cfg.get("zh_pitch", "+0Hz")
 
-    # 10. Qwen3-TTS 引擎配置
+    # 10. TTS 引擎配置
     qwen3_model = voice_cfg.get("qwen3_model", "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit")
     qwen3_speaker = voice_cfg.get("qwen3_speaker", "Vivian")
+    qwen3_cloud_api_key = voice_cfg.get("qwen3_cloud_api_key", "")
+    qwen3_cloud_voice = voice_cfg.get("qwen3_cloud_voice", "Cherry")
+    qwen3_cloud_model = voice_cfg.get("qwen3_cloud_model", "qwen3-tts-instruct-flash")
 
-    # 11. 记录并播报
+    # 11. 日志中的语音标识
+    if tts_engine == "edge-tts":
+        voice_label = voice
+    elif tts_engine == "qwen3-tts":
+        voice_label = f"qwen3:{qwen3_speaker}"
+    else:
+        voice_label = f"cloud:{qwen3_cloud_voice}"
+
     write_log({
         "session_id": session_id,
         "cwd": cwd,
         "last_text": conversation[:100],
         "text": text,
-        "voice": voice if tts_engine == "edge-tts" else f"qwen3:{qwen3_speaker}",
+        "voice": voice_label,
         "rate": rate if tts_engine == "edge-tts" else "",
         "pitch": pitch if tts_engine == "edge-tts" else "",
-        "instruct": qwen3_instruct if tts_engine == "qwen3-tts" else "",
+        "instruct": qwen3_instruct if tts_engine != "edge-tts" else "",
         "tts_engine": tts_engine,
     })
     speak(
@@ -174,6 +184,9 @@ def run_hook():
         qwen3_model=qwen3_model,
         qwen3_speaker=qwen3_speaker,
         qwen3_instruct=qwen3_instruct,
+        qwen3_cloud_api_key=qwen3_cloud_api_key,
+        qwen3_cloud_voice=qwen3_cloud_voice,
+        qwen3_cloud_model=qwen3_cloud_model,
     )
 
     _output_continue()

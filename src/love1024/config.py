@@ -33,16 +33,20 @@ def get_default_config() -> dict:
             "model": "deepseek-v3.2",
         },
         "voice": {
-            "tts_engine": "edge-tts",  # "edge-tts" | "qwen3-tts"
+            "tts_engine": "edge-tts",  # "edge-tts" | "qwen3-tts" | "qwen3-cloud"
             "zh_voice": "zh-CN-XiaoyiNeural",
             "zh_rate": "+0%",
             "zh_pitch": "+0Hz",
             "ja_voice": "ja-JP-NanamiNeural",
             "ja_rate": "-20%",
             "ja_pitch": "+8Hz",
-            # Qwen3-TTS 配置（仅 tts_engine="qwen3-tts" 时生效）
+            # Qwen3-TTS MLX 本地配置
             "qwen3_model": "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit",
             "qwen3_speaker": "Vivian",
+            # Qwen3-TTS 云端配置（阿里云百炼）
+            "qwen3_cloud_api_key": "",
+            "qwen3_cloud_voice": "Cherry",
+            "qwen3_cloud_model": "qwen3-tts-instruct-flash",
         },
         "personality": {
             "style": "sweet",

@@ -19,6 +19,7 @@ from love1024.llm import verify_connection
 from love1024.tts import (
     preview_voice, check_edge_tts, check_afplay, get_zh_ja_voices,
     check_qwen3_tts, get_qwen3_speakers, QWEN3_MODELS,
+    QWEN3_CLOUD_VOICES,
 )
 
 console = Console()
@@ -223,6 +224,7 @@ def _step_llm_api(cfg: dict) -> dict:
         message="选择 API 服务商：",
         choices=[
             {"name": "🔷 腾讯 TokenHub（推荐）", "value": "https://tokenhub.tencentmaas.com/v1"},
+            {"name": "🟠 阿里云百炼（新用户有免费额度）", "value": "https://dashscope.aliyuncs.com/compatible-mode/v1"},
             {"name": "🟢 DeepSeek 官方", "value": "https://api.deepseek.com/v1"},
             {"name": "✏️  自定义 Base URL", "value": "_custom"},
         ],
@@ -243,15 +245,26 @@ def _step_llm_api(cfg: dict) -> dict:
             "[bold cyan]https://console.cloud.tencent.com/tokenhub/apikey?regionId=1[/bold cyan]\n"
             "[dim]打开链接 → 新建 API Key → 复制后粘贴到下方[/dim]\n"
         )
+    elif base_url == "https://dashscope.aliyuncs.com/compatible-mode/v1":
+        console.print(
+            "\n[bold yellow]💡 阿里云百炼 API Key 获取地址：[/bold yellow]\n"
+            "[bold cyan]https://bailian.console.aliyun.com/#/api-key[/bold cyan]\n"
+            "[dim]登录阿里云 → 进入百炼控制台 → API Key 管理 → 创建 Key[/dim]\n"
+        )
 
     api_key = inquirer.secret(
         message="输入 API Key：",
         default=cfg.get("llm", {}).get("api_key", ""),
     ).execute()
 
+    # 根据服务商推荐默认模型名
+    default_model = cfg.get("llm", {}).get("model", "deepseek-v3.2")
+    if base_url == "https://dashscope.aliyuncs.com/compatible-mode/v1":
+        default_model = "deepseek-v3"
+
     model = inquirer.text(
         message="模型名称：",
-        default=cfg.get("llm", {}).get("model", "deepseek-v3.2"),
+        default=default_model,
     ).execute()
 
     cfg["llm"]["base_url"] = base_url
@@ -288,11 +301,8 @@ def _step_voice(cfg: dict) -> dict:
         engine_choices.append({"name": "🌐 edge-tts（在线，需联网，音色多）", "value": "edge-tts"})
     if has_qwen3:
         engine_choices.append({"name": "🍎 Qwen3-TTS MLX（本地离线，Apple Silicon 加速，情感丰富）", "value": "qwen3-tts"})
-    if not has_edge and not has_qwen3:
-        console.print("[red]未检测到任何 TTS 引擎！请安装 edge-tts 或 mlx_audio[/red]")
-        return cfg
+    engine_choices.append({"name": "☁️  Qwen3-TTS 云端（阿里云百炼，任何电脑，情感丰富）", "value": "qwen3-cloud"})
 
-    # 只有一个引擎时直接使用
     if len(engine_choices) == 1:
         engine = engine_choices[0]["value"]
         console.print(f"[dim]使用 TTS 引擎: {engine}[/dim]")
@@ -308,9 +318,68 @@ def _step_voice(cfg: dict) -> dict:
 
     if engine == "qwen3-tts":
         cfg = _step_voice_qwen3(cfg)
+    elif engine == "qwen3-cloud":
+        cfg = _step_voice_qwen3_cloud(cfg)
     else:
         cfg = _step_voice_edge(cfg)
 
+    return cfg
+
+
+def _step_voice_qwen3_cloud(cfg: dict) -> dict:
+    """Qwen3-TTS 云端语音配置"""
+    owner = cfg.get("personality", {}).get("owner_name", "主人")
+
+    # API Key
+    current_key = cfg.get("voice", {}).get("qwen3_cloud_api_key", "")
+    if not current_key:
+        console.print(
+            "\n[bold yellow]💡 百炼 TTS API Key 获取地址：[/bold yellow]\n"
+            "[bold cyan]https://bailian.console.aliyun.com/#/api-key[/bold cyan]\n"
+            "[dim]可复用你的百炼 LLM API Key，TTS 和 LLM 用同一个 Key[/dim]\n"
+        )
+    api_key = inquirer.secret(
+        message="输入百炼 API Key（用于 TTS 语音合成）：",
+        default=current_key,
+    ).execute()
+    cfg["voice"]["qwen3_cloud_api_key"] = api_key
+
+    # 选择音色
+    voice_choices = [
+        {"name": f"{v['name']}  ({v['gender']} - {v['desc']})", "value": v["name"]}
+        for v in QWEN3_CLOUD_VOICES
+    ]
+    current_voice = cfg.get("voice", {}).get("qwen3_cloud_voice", "Cherry")
+
+    console.print("\n[dim]提示：选择后会立即播放试听，不满意可以重新选。[/dim]\n")
+    while True:
+        cloud_voice = inquirer.select(
+            message="选择云端音色（选完立即试听）：",
+            choices=voice_choices,
+            default=current_voice,
+        ).execute()
+        console.print("[dim]正在生成语音...[/dim]")
+        ok = preview_voice(
+            f"{owner}，太棒了，代码写得好棒！继续加油哦！",
+            engine="qwen3-cloud",
+            qwen3_cloud_api_key=api_key,
+            qwen3_cloud_voice=cloud_voice,
+        )
+        if not ok:
+            console.print("[red]生成失败，请检查 API Key 是否正确[/red]")
+            retry = inquirer.confirm(message="重新输入 API Key？", default=True).execute()
+            if retry:
+                api_key = inquirer.secret(message="输入百炼 API Key：").execute()
+                cfg["voice"]["qwen3_cloud_api_key"] = api_key
+                continue
+            break
+        satisfied = inquirer.confirm(message="满意这个声音吗？", default=True).execute()
+        if satisfied:
+            break
+        console.print("[dim]好的，重新选一个试试～[/dim]\n")
+
+    cfg["voice"]["qwen3_cloud_voice"] = cloud_voice
+    console.print(f"[green]语音设置完成: Qwen3-TTS 云端 / {cloud_voice}[/green]")
     return cfg
 
 
@@ -498,6 +567,13 @@ def _step_test_voice(cfg: dict):
                 engine="qwen3-tts",
                 qwen3_model=cfg.get("voice", {}).get("qwen3_model", ""),
                 qwen3_speaker=cfg.get("voice", {}).get("qwen3_speaker", "Vivian"),
+            )
+        elif engine == "qwen3-cloud":
+            ok = preview_voice(
+                text,
+                engine="qwen3-cloud",
+                qwen3_cloud_api_key=cfg.get("voice", {}).get("qwen3_cloud_api_key", ""),
+                qwen3_cloud_voice=cfg.get("voice", {}).get("qwen3_cloud_voice", "Cherry"),
             )
         else:
             voice = cfg.get("voice", {}).get("zh_voice", "zh-CN-XiaoyiNeural")
