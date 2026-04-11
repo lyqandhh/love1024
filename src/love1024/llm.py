@@ -47,8 +47,14 @@ def ask_llm(
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             result = json.loads(resp.read().decode("utf-8"))
             return result["choices"][0]["message"]["content"].strip()
-    except Exception:
-        return ""
+    except urllib.error.HTTPError as e:
+        return f"ERROR:HTTP {e.code} {e.reason}"
+    except urllib.error.URLError as e:
+        return f"ERROR:连接失败 {e.reason}"
+    except TimeoutError:
+        return "ERROR:请求超时"
+    except Exception as e:
+        return f"ERROR:{e}"
 
 
 def verify_connection(

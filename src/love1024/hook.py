@@ -90,10 +90,25 @@ def run_hook():
     )
 
     # 7. 处理 LLM 输出
-    if not voice_text or voice_text.strip() == "SILENT":
+    if not voice_text or voice_text.startswith("ERROR:"):
+        # LLM 调用失败（超时/欠费/网络错误）
+        error_msg = voice_text if voice_text else "LLM 无响应"
+        write_log({
+            "session_id": session_id,
+            "scene": "error",
+            "text": error_msg.replace("ERROR:", ""),
+            "last_text": conversation[:100],
+            "llm_output": voice_text,
+        })
+        _output_continue()
+        return 0
+
+    if voice_text.strip() == "SILENT":
+        # 大模型主动判断不需要播报
         write_log({
             "session_id": session_id,
             "scene": "silent",
+            "text": "大模型判定无需播报",
             "last_text": conversation[:100],
             "llm_output": voice_text,
         })

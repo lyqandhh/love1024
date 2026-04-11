@@ -189,7 +189,19 @@ def _cmd_log(count: int, clear: bool):
             emotion = f"{rate} {pitch}".strip() if (rate or pitch) else ""
 
         voice = log.get("voice", "")
-        table.add_row(time, scene, text[:40], emotion, voice)
+
+        # 根据场景类型着色
+        if scene == "error":
+            text_display = f"[red]❌ {text[:38]}[/red]"
+            scene_display = f"[red]{scene}[/red]"
+        elif scene == "silent":
+            text_display = f"[dim]{text[:40] if text else '(静默)'}[/dim]"
+            scene_display = f"[dim]{scene}[/dim]"
+        else:
+            text_display = f"[cyan]{text[:40]}[/cyan]" if text else ""
+            scene_display = scene
+
+        table.add_row(time, scene_display, text_display, emotion, voice)
 
     console.print(table)
 

@@ -5,7 +5,7 @@
 ## ✨ 功能特性
 
 - 🎤 **智能语音播报** - 感知会话内容，AI 生成场景化鼓励文案并语音播放
-- 🎭 **6 种鼓励风格** - 甜美、傲娇、PUA、知性、元气、台湾甜心
+- 🎭 **8 种鼓励风格** - 甜美、傲娇、PUA、知性、元气、台湾甜心、暖男学长、忠犬男友
 - 🔊 **3 种语音引擎** - edge-tts 在线 / Qwen3-TTS 本地 MLX / Qwen3-TTS 云端
 - 🎨 **AI 情感语气** - Qwen3-TTS 引擎下，大模型动态生成语气指令控制语音情感
 - 🗣️ **丰富音色** - edge-tts 中日双语音色 + Qwen3 云端 24 种个性音色
@@ -31,7 +31,7 @@
 
 > 💡 Qwen3-TTS 是可选功能，不装也完全不影响使用，edge-tts 开箱即用。
 
-## 🎭 6 种鼓励师风格
+## 🎭 8 种鼓励师风格
 
 | 风格 | 性格 | 示例台词 |
 |------|------|---------|
@@ -41,6 +41,8 @@
 | 🌸 知性温柔 | 沉稳优雅 | "又完成了一个里程碑，值得记录" |
 | ⚡ 元气满满 | 活力四射 | "冲鸭！！主人是最棒的！！" |
 | 🧋 台湾甜心 | 软糯嗲嗲 | "哇～哥哥你好厉害哦～" |
+| ☀️ 暖男学长 | 温柔体贴可靠 | "辛苦了，这个问题不好处理，但你做到了" |
+| 🐶 忠犬男友 | 热情专一崇拜 | "又搞定了！我超级骄傲的好不好！" |
 
 ## 📦 安装
 
@@ -102,7 +104,7 @@ qwen3_cloud_voice = "Cherry"
 qwen3_cloud_model = "qwen3-tts-instruct-flash"
 
 [personality]
-style = "sweet"                     # sweet|tsundere|pua|gentle|energetic|taiwan
+style = "sweet"                     # sweet|tsundere|pua|gentle|energetic|taiwan|senpai|loyal
 owner_name = "主人"
 zh_ratio = 90
 
