@@ -17,8 +17,12 @@ import os
 # from love1024.logger import write_log
 
 
-def run_hook():
-    """Hook 主入口：读取 stdin → 检测平台 → 提取会话 → LLM 分析 → 语音播报"""
+def run_hook(platform: str = ""):
+    """Hook 主入口：读取 stdin → 确定平台 → 提取会话 → LLM 分析 → 语音播报
+
+    Args:
+        platform: 来源平台标识（由 --platform 参数传入，如 "codebuddy"/"claude"）
+    """
     from love1024.config import load_config
     from love1024.transcript import extract_conversation, extract_conversation_jsonl
     from love1024.prompt import build_system_prompt
@@ -33,22 +37,33 @@ def run_hook():
     except Exception:
         data = {}
 
-    # 2. 自动检测来源平台
-    platform = _detect_platform(data)
+    # 2. 确定来源平台：优先用命令行参数，回退到自动检测
+    if not platform:
+        platform = _detect_platform(data)
     session_id = data.get("session_id", "")
     cwd = data.get("cwd", "")
 
-    # 3. 记录调用
+    # 3. 记录调用（包含 client/version 等关键字段值便于诊断）
     write_log({
         "event": "hook_called",
         "platform": platform,
         "session_id": session_id,
+        "transcript_path": data.get("transcript_path", ""),
+        "client": data.get("client", ""),
+        "version": data.get("version", ""),
+        "stdin_keys": list(data.keys())[:10],
         "raw_len": len(raw),
     })
 
     # 4. 根据平台提取会话内容
     conversation = _extract_conversation_by_platform(data, platform)
     if not conversation:
+        write_log({
+            "event": "no_conversation",
+            "platform": platform,
+            "session_id": session_id,
+            "transcript_path": data.get("transcript_path", ""),
+        })
         _output_continue()
         return 0
 
@@ -216,22 +231,31 @@ def _output_continue():
 
 def _detect_platform(data: dict) -> str:
     """根据 stdin JSON 字段特征自动检测来源平台"""
-    # Claude Code: 有 hook_event_name 字段
-    if "hook_event_name" in data:
-        return "claude"
-    # CodeBuddy: 有 transcript_path 且路径包含 CodeBuddy
     transcript = data.get("transcript_path", "")
-    if "CodeBuddy" in transcript or "codebuddy" in transcript.lower():
-        return "codebuddy"
-    # 有 transcript_path 但不含 CodeBuddy（可能是 Claude 或其他）
+
+    # 优先根据 transcript_path 路径判断（最准确）
     if transcript:
+        if "CodeBuddy" in transcript or "codebuddy" in transcript.lower():
+            return "codebuddy"
         if ".claude" in transcript:
             return "claude"
-        return "codebuddy"  # 默认当 CodeBuddy 处理
-    # 有 last_assistant_message（Claude Code 特有）
+        # 有 transcript_path 但无法判断来源，默认 CodeBuddy
+        return "codebuddy"
+
+    # 无 transcript_path 时，用 client 字段值判断
+    client = str(data.get("client", "")).lower()
+    if "codebuddy" in client:
+        return "codebuddy"
+    if "claude" in client:
+        return "claude"
+
+    # client 也无法判断时，检查 Claude 独有字段
     if "last_assistant_message" in data:
         return "claude"
-    return "unknown"
+
+    # hook_event_name 是 CodeBuddy 和 Claude 共有的字段，
+    # 无法区分来源，默认 CodeBuddy（更常见的场景）
+    return "codebuddy"
 
 
 def _extract_conversation_by_platform(data: dict, platform: str) -> str:
@@ -252,4 +276,37 @@ def _extract_conversation_by_platform(data: dict, platform: str) -> str:
     else:
         # CodeBuddy: 解析 transcript_path 下的 messages/ 目录
         transcript_path = data.get("transcript_path", "")
-        return extract_conversation(transcript_path)
+        if transcript_path:
+            return extract_conversation(transcript_path)
+
+        # transcript_path 为空时，尝试通过 session_id 搜索
+        session_id = data.get("session_id", "")
+        if session_id:
+            found = _find_codebuddy_transcript(session_id)
+            if found:
+                return extract_conversation(found)
+
+        return ""
+
+
+def _find_codebuddy_transcript(session_id: str) -> str:
+    """通过 session_id 在 CodeBuddy 数据目录中搜索对应的 index.json"""
+    import glob
+
+    base_dirs = [
+        os.path.expanduser("~/Library/Application Support/CodeBuddyExtension/Data"),
+        os.path.expanduser("~/Library/Application Support/CodeBuddy CN/User/globalStorage"),
+    ]
+
+    for base in base_dirs:
+        if not os.path.isdir(base):
+            continue
+        # 在 history 子目录中搜索匹配 session_id 的 index.json
+        pattern = os.path.join(base, "**", "history", "**", session_id, "index.json")
+        matches = glob.glob(pattern, recursive=True)
+        if matches:
+            # 返回最新修改的那个
+            matches.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+            return matches[0]
+
+    return ""

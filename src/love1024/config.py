@@ -152,8 +152,8 @@ def migrate_old_config() -> Optional[dict]:
     return cfg
 
 
-def get_hook_command() -> str:
-    """获取 Hook 命令路径（love1024 hook 的完整路径）"""
+def get_hook_command(platform_id: str = "") -> str:
+    """获取 Hook 命令路径（love1024 hook --platform xxx）"""
     import shutil
     # 优先使用虚拟环境中的 love1024（支持 MLX 加速）
     venv_love1024 = os.path.join(
@@ -162,11 +162,15 @@ def get_hook_command() -> str:
         "qwen3-tts-env", "bin", "love1024"
     )
     if os.path.exists(venv_love1024):
-        return f"{venv_love1024} hook"
-    path = shutil.which("love1024")
-    if path:
-        return f"{path} hook"
-    return "love1024 hook"
+        base = venv_love1024
+    else:
+        path = shutil.which("love1024")
+        base = path if path else "love1024"
+
+    cmd = f"{base} hook"
+    if platform_id:
+        cmd += f" --platform {platform_id}"
+    return cmd
 
 
 # ─────────────────────────────────────────────
@@ -243,7 +247,7 @@ def register_hook(platform_id: str) -> tuple[bool, str]:
 
     info = PLATFORMS[platform_id]
     settings_path = os.path.expanduser(info["settings_path"])
-    hook_cmd = get_hook_command()
+    hook_cmd = get_hook_command(platform_id)
 
     # 读取现有配置
     if os.path.exists(settings_path):
@@ -257,13 +261,23 @@ def register_hook(platform_id: str) -> tuple[bool, str]:
         os.makedirs(os.path.dirname(settings_path), exist_ok=True)
         data = {}
 
-    # 检查是否已注册
+    # 检查是否已注册（如果命令过期则自动升级）
     data.setdefault("hooks", {}).setdefault("Stop", [])
     hooks = data["hooks"]["Stop"]
     for hook_group in hooks:
         for h in hook_group.get("hooks", []):
-            if "love1024" in h.get("command", ""):
-                return True, f"{info['name']}: Hook 已存在，无需重复注册"
+            cmd = h.get("command", "")
+            if "love1024" in cmd:
+                if cmd == hook_cmd:
+                    return True, f"{info['name']}: Hook 已存在，无需重复注册"
+                # 命令不一致（如缺少 --platform），自动升级
+                h["command"] = hook_cmd
+                try:
+                    with open(settings_path, "w", encoding="utf-8") as f:
+                        json.dump(data, f, indent=2, ensure_ascii=False)
+                    return True, f"{info['name']}: ✅ Hook 已升级（增加 --platform 参数）"
+                except Exception as e:
+                    return False, f"{info['name']}: ❌ 升级失败 ({e})"
 
     # 添加 hook
     entry = {

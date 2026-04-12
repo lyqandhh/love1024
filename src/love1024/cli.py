@@ -22,7 +22,8 @@ def main():
     test_parser.add_argument("--text", "-t", default="", help="自定义测试文本")
 
     # hook - Hook 运行时入口（CodeBuddy 调用）
-    subparsers.add_parser("hook", help="CodeBuddy Stop Hook 入口（由 CodeBuddy 调用）")
+    hook_parser = subparsers.add_parser("hook", help="CodeBuddy Stop Hook 入口（由 CodeBuddy 调用）")
+    hook_parser.add_argument("--platform", "-p", default="", help="来源平台 (codebuddy/claude)")
 
     # log - 查看日志
     log_parser = subparsers.add_parser("log", help="查看播报历史日志")
@@ -55,7 +56,7 @@ def main():
     elif args.command == "test":
         _cmd_test(args.text)
     elif args.command == "hook":
-        _cmd_hook()
+        _cmd_hook(args.platform)
     elif args.command == "log":
         _cmd_log(args.count, args.clear)
     elif args.command == "voices":
@@ -144,9 +145,9 @@ def _cmd_test(text: str = ""):
         console.print("[red]❌ 播放失败，请检查 TTS 引擎配置[/red]")
 
 
-def _cmd_hook():
+def _cmd_hook(platform: str = ""):
     from love1024.hook import run_hook
-    sys.exit(run_hook() or 0)
+    sys.exit(run_hook(platform=platform) or 0)
 
 
 def _cmd_log(count: int, clear: bool):
@@ -166,12 +167,12 @@ def _cmd_log(count: int, clear: bool):
         console.print("[dim]暂无播报日志[/dim]")
         return
 
-    table = Table(title=f"最近 {len(logs)} 条播报记录")
-    table.add_column("时间", style="dim", width=19)
-    table.add_column("场景", width=8)
-    table.add_column("文案", style="cyan")
-    table.add_column("语气", style="green", width=14)
-    table.add_column("语音", style="dim", width=22)
+    table = Table(title=f"最近 {len(logs)} 条播报记录", show_lines=True)
+    table.add_column("时间", style="dim", width=19, no_wrap=True)
+    table.add_column("场景", no_wrap=True)
+    table.add_column("文案", style="cyan", ratio=2)
+    table.add_column("语气", style="green", ratio=1)
+    table.add_column("语音", style="dim", no_wrap=True)
 
     for log in logs:
         time = log.get("time", "")
@@ -179,10 +180,10 @@ def _cmd_log(count: int, clear: bool):
         text = log.get("text", log.get("llm_output", log.get("error", "")))
         engine = log.get("tts_engine", "")
 
-        # 语气列：Qwen3 显示 instruct，edge-tts 显示 rate/pitch
+        # 语气列：Qwen3 显示完整 instruct，edge-tts 显示 rate/pitch
         instruct = log.get("instruct", "")
         if instruct:
-            emotion = instruct[:12]
+            emotion = instruct
         else:
             rate = log.get("rate", "")
             pitch = log.get("pitch", "")
@@ -192,13 +193,13 @@ def _cmd_log(count: int, clear: bool):
 
         # 根据场景类型着色
         if scene == "error":
-            text_display = f"[red]❌ {text[:38]}[/red]"
+            text_display = f"[red]❌ {text}[/red]"
             scene_display = f"[red]{scene}[/red]"
         elif scene == "silent":
-            text_display = f"[dim]{text[:40] if text else '(静默)'}[/dim]"
+            text_display = f"[dim]{text if text else '(静默)'}[/dim]"
             scene_display = f"[dim]{scene}[/dim]"
         else:
-            text_display = f"[cyan]{text[:40]}[/cyan]" if text else ""
+            text_display = f"[cyan]{text}[/cyan]" if text else ""
             scene_display = scene
 
         table.add_row(time, scene_display, text_display, emotion, voice)
