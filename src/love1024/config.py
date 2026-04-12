@@ -169,6 +169,207 @@ def get_hook_command() -> str:
     return "love1024 hook"
 
 
+# ─────────────────────────────────────────────
+# 多平台 Hook 支持
+# ─────────────────────────────────────────────
+
+# 支持的平台配置
+PLATFORMS = {
+    "codebuddy": {
+        "name": "CodeBuddy IDE / CLI",
+        "settings_path": "~/.codebuddy/settings.json",
+        "event": "Stop",
+    },
+    "claude": {
+        "name": "Claude Code / CLI",
+        "settings_path": "~/.claude/settings.json",
+        "event": "Stop",
+    },
+}
+
+
+def detect_installed_platforms() -> list[dict]:
+    """
+    自动检测当前系统安装了哪些 AI 编程工具。
+    返回 [{"id": "codebuddy", "name": "...", "installed": True, "hooked": True}, ...]
+    """
+    results = []
+    for pid, info in PLATFORMS.items():
+        settings_path = os.path.expanduser(info["settings_path"])
+        # 检测是否安装（settings 目录或文件存在）
+        settings_dir = os.path.dirname(settings_path)
+        installed = os.path.isdir(settings_dir)
+        # 检测是否已注册 hook
+        hooked = _check_hook_in_file(settings_path)
+        results.append({
+            "id": pid,
+            "name": info["name"],
+            "settings_path": settings_path,
+            "installed": installed,
+            "hooked": hooked,
+        })
+    return results
+
+
+def _check_hook_in_file(settings_path: str) -> bool:
+    """检查指定 settings.json 中是否已注册 love1024 hook"""
+    if not os.path.exists(settings_path):
+        return False
+    try:
+        import json
+        with open(settings_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        hooks = data.get("hooks", {}).get("Stop", [])
+        for hook_group in hooks:
+            for h in hook_group.get("hooks", []):
+                cmd = h.get("command", "")
+                if "love1024" in cmd:
+                    return True
+        return False
+    except Exception:
+        return False
+
+
+def register_hook(platform_id: str) -> tuple[bool, str]:
+    """
+    向指定平台的 settings.json 注册 love1024 hook。
+    返回 (success, message)。
+    CodeBuddy 和 Claude Code 的 hooks 格式相同。
+    """
+    import json
+
+    if platform_id not in PLATFORMS:
+        return False, f"不支持的平台: {platform_id}"
+
+    info = PLATFORMS[platform_id]
+    settings_path = os.path.expanduser(info["settings_path"])
+    hook_cmd = get_hook_command()
+
+    # 读取现有配置
+    if os.path.exists(settings_path):
+        try:
+            with open(settings_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception:
+            data = {}
+    else:
+        # 确保目录存在
+        os.makedirs(os.path.dirname(settings_path), exist_ok=True)
+        data = {}
+
+    # 检查是否已注册
+    data.setdefault("hooks", {}).setdefault("Stop", [])
+    hooks = data["hooks"]["Stop"]
+    for hook_group in hooks:
+        for h in hook_group.get("hooks", []):
+            if "love1024" in h.get("command", ""):
+                return True, f"{info['name']}: Hook 已存在，无需重复注册"
+
+    # 添加 hook
+    entry = {
+        "matcher": "",
+        "hooks": [
+            {
+                "type": "command",
+                "command": hook_cmd,
+                "timeout": 15,
+            }
+        ],
+    }
+    hooks.append(entry)
+
+    # 写回
+    try:
+        with open(settings_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        return True, f"{info['name']}: ✅ Hook 注册成功"
+    except Exception as e:
+        return False, f"{info['name']}: ❌ 写入失败 ({e})"
+
+
+def unregister_hook(platform_id: str) -> tuple[bool, str]:
+    """从指定平台移除 love1024 hook"""
+    import json
+
+    if platform_id not in PLATFORMS:
+        return False, f"不支持的平台: {platform_id}"
+
+    info = PLATFORMS[platform_id]
+    settings_path = os.path.expanduser(info["settings_path"])
+
+    if not os.path.exists(settings_path):
+        return True, f"{info['name']}: 配置文件不存在，无需操作"
+
+    try:
+        with open(settings_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return False, f"{info['name']}: 读取配置失败"
+
+    hooks = data.get("hooks", {}).get("Stop", [])
+    new_hooks = []
+    removed = False
+    for hook_group in hooks:
+        new_group_hooks = [
+            h for h in hook_group.get("hooks", [])
+            if "love1024" not in h.get("command", "")
+        ]
+        if len(new_group_hooks) < len(hook_group.get("hooks", [])):
+            removed = True
+        if new_group_hooks:
+            hook_group["hooks"] = new_group_hooks
+            new_hooks.append(hook_group)
+
+    data["hooks"]["Stop"] = new_hooks
+    try:
+        with open(settings_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        return True, f"{info['name']}: {'已移除 Hook' if removed else '未找到 Hook'}"
+    except Exception as e:
+        return False, f"{info['name']}: 写入失败 ({e})"
+
+
+def register_all_hooks() -> list[tuple[str, bool, str]]:
+    """检测所有已安装平台并注册 Hook，返回结果列表"""
+    results = []
+    for p in detect_installed_platforms():
+        if p["installed"]:
+            ok, msg = register_hook(p["id"])
+            results.append((p["name"], ok, msg))
+    return results
+
+
+def check_any_hook_registered() -> bool:
+    """检查是否有任何平台已注册 love1024 hook"""
+    for p in detect_installed_platforms():
+        if p["hooked"]:
+            return True
+    return False
+
+
+# 兼容旧接口
+def check_hook_registered() -> bool:
+    return check_any_hook_registered()
+
+
+def get_hook_register_command() -> str:
+    """生成手动注册命令（兼容旧逻辑，仅针对 CodeBuddy）"""
+    hook_cmd = get_hook_command()
+    script = (
+        "import json, os, sys; "
+        "p = os.path.expanduser('~/.codebuddy/settings.json'); "
+        "d = json.load(open(p)) if os.path.exists(p) else {}; "
+        "d.setdefault('hooks', {}).setdefault('Stop', []); "
+        "hooks = d['hooks']['Stop']; "
+        f"entry = {{'matcher': '', 'hooks': [{{'type': 'command', 'command': '{hook_cmd}', 'timeout': 15}}]}}; "
+        "already = any('love1024' in h.get('command','') for g in hooks for h in g.get('hooks',[])); "
+        "hooks.append(entry) if not already else None; "
+        "open(p, 'w').write(json.dumps(d, indent=2, ensure_ascii=False)); "
+        "print('✅ Hook 注册成功！' if not already else '⚠️  Hook 已存在，无需重复注册')"
+    )
+    return f'python3 -c "{script}"'
+
+
 def get_hook_json_snippet() -> str:
     """生成 settings.json 的 hooks 配置片段"""
     cmd = get_hook_command()
@@ -190,45 +391,3 @@ def get_hook_json_snippet() -> str:
         }
     }
     return json.dumps(snippet, indent=2, ensure_ascii=False)
-
-
-def get_hook_register_command() -> str:
-    """
-    生成一条可在终端直接执行的 Python 命令，
-    自动读取 ~/.codebuddy/settings.json，合并 love1024 hook 配置后写回。
-    """
-    hook_cmd = get_hook_command()
-
-    script = (
-        "import json, os, sys; "
-        "p = os.path.expanduser('~/.codebuddy/settings.json'); "
-        "d = json.load(open(p)) if os.path.exists(p) else {}; "
-        "d.setdefault('hooks', {}).setdefault('Stop', []); "
-        "hooks = d['hooks']['Stop']; "
-        f"entry = {{'matcher': '', 'hooks': [{{'type': 'command', 'command': '{hook_cmd}', 'timeout': 15}}]}}; "
-        "already = any('love1024' in h.get('command','') for g in hooks for h in g.get('hooks',[])); "
-        "hooks.append(entry) if not already else None; "
-        "open(p, 'w').write(json.dumps(d, indent=2, ensure_ascii=False)); "
-        "print('✅ Hook 注册成功！' if not already else '⚠️  Hook 已存在，无需重复注册')"
-    )
-    return f'python3 -c "{script}"'
-
-
-def check_hook_registered() -> bool:
-    """检查 CodeBuddy settings.json 中是否已注册 love1024 hook"""
-    settings_path = os.path.expanduser("~/.codebuddy/settings.json")
-    if not os.path.exists(settings_path):
-        return False
-    try:
-        import json
-        with open(settings_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        hooks = data.get("hooks", {}).get("Stop", [])
-        for hook_group in hooks:
-            for h in hook_group.get("hooks", []):
-                cmd = h.get("command", "")
-                if "love1024" in cmd:
-                    return True
-        return False
-    except Exception:
-        return False

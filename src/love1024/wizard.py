@@ -13,6 +13,7 @@ from love1024.config import (
     load_config, save_config, config_exists, old_config_exists,
     migrate_old_config, get_default_config, check_hook_registered,
     get_hook_register_command,
+    detect_installed_platforms, register_hook, register_all_hooks,
 )
 from love1024.presets import get_all_presets, load_preset
 from love1024.llm import verify_connection
@@ -524,31 +525,60 @@ def _step_silent_level(cfg: dict) -> dict:
 
 
 def _step_hook_registration():
-    """Hook 注册引导"""
+    """Hook 注册引导 - 自动检测多平台并一键注册"""
     console.print()
-    if check_hook_registered():
-        console.print("[bold green]✅ CodeBuddy Hook 已注册，无需操作！[/bold green]")
+    from rich.table import Table
+
+    platforms = detect_installed_platforms()
+    installed = [p for p in platforms if p["installed"]]
+
+    if not installed:
+        console.print("[yellow]未检测到任何支持的 AI 编程工具。[/yellow]")
+        console.print("[dim]支持的工具：CodeBuddy IDE/CLI、Claude Code/CLI[/dim]")
         return
 
-    from rich.panel import Panel
-    cmd = get_hook_register_command()
+    # 显示检测结果
+    table = Table(title="🔍 检测到的 AI 编程工具", box=box.SIMPLE)
+    table.add_column("工具", style="cyan")
+    table.add_column("状态", width=12)
+    table.add_column("Hook", width=12)
 
-    console.print(Panel(
-        "[yellow]需要注册 CodeBuddy Hook，在终端执行以下命令即可完成：[/yellow]\n"
-        "[dim]执行完成后重启 CodeBuddy 即可生效[/dim]",
-        title="🔗 Hook 注册",
-        border_style="yellow",
-    ))
-    console.print(f"\n[bold cyan]{cmd}[/bold cyan]\n")
+    all_hooked = True
+    for p in platforms:
+        if p["installed"]:
+            hook_status = "[green]✅ 已注册[/green]" if p["hooked"] else "[yellow]⚠️ 未注册[/yellow]"
+            table.add_row(p["name"], "[green]已安装[/green]", hook_status)
+            if not p["hooked"]:
+                all_hooked = False
+        else:
+            table.add_row(p["name"], "[dim]未安装[/dim]", "[dim]-[/dim]")
 
-    try:
-        import subprocess
-        subprocess.run(["pbcopy"], input=cmd.encode(), check=True)
-        console.print("[green]📋 命令已复制到剪贴板，粘贴到终端执行即可[/green]")
-    except Exception:
-        pass
+    console.print(table)
 
-    console.print("[dim]以后可以随时运行 `love1024 install-hook` 重新获取此命令[/dim]")
+    if all_hooked:
+        console.print("\n[bold green]✅ 所有平台 Hook 已注册，无需操作！[/bold green]")
+        return
+
+    # 一键注册
+    console.print()
+    do_register = inquirer.confirm(
+        message="为所有已安装的工具注册 Hook？",
+        default=True,
+    ).execute()
+
+    if not do_register:
+        console.print("[dim]跳过 Hook 注册，以后可运行 `love1024 install-hook` 注册[/dim]")
+        return
+
+    for p in installed:
+        if not p["hooked"]:
+            ok, msg = register_hook(p["id"])
+            if ok:
+                console.print(f"  [green]{msg}[/green]")
+            else:
+                console.print(f"  [red]{msg}[/red]")
+
+    console.print("\n[dim]注册完成后请重启对应的 AI 编程工具使 Hook 生效。[/dim]")
 
 
 def _step_test_voice(cfg: dict):
@@ -594,7 +624,16 @@ def _step_finish():
     table.add_column("项目", style="cyan")
     table.add_column("状态", style="green")
     table.add_row("配置文件", "~/.config/love1024/config.toml ✅")
-    table.add_row("Hook 注册", "✅ 已注册" if check_hook_registered() else "⚠️ 待手动注册")
+
+    # 多平台 Hook 状态
+    platforms = detect_installed_platforms()
+    hook_parts = []
+    for p in platforms:
+        if p["installed"]:
+            status = "✅" if p["hooked"] else "⚠️"
+            hook_parts.append(f"{status} {p['name']}")
+    table.add_row("Hook 注册", " | ".join(hook_parts) if hook_parts else "⚠️ 未检测到工具")
+
     edge_ok = check_edge_tts()
     qwen3_ok = check_qwen3_tts()
     engines = []
@@ -602,7 +641,8 @@ def _step_finish():
         engines.append("edge-tts")
     if qwen3_ok:
         engines.append("Qwen3-TTS MLX")
-    table.add_row("语音引擎", f"✅ {' / '.join(engines)}" if engines else "❌ 未安装")
+    engines.append("Qwen3-TTS 云端")
+    table.add_row("语音引擎", f"✅ {' / '.join(engines)}")
     console.print(table)
 
     console.print()

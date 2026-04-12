@@ -18,9 +18,9 @@ import os
 
 
 def run_hook():
-    """Hook 主入口：读取 stdin → 提取会话 → LLM 分析 → 语音播报"""
+    """Hook 主入口：读取 stdin → 检测平台 → 提取会话 → LLM 分析 → 语音播报"""
     from love1024.config import load_config
-    from love1024.transcript import extract_conversation
+    from love1024.transcript import extract_conversation, extract_conversation_jsonl
     from love1024.prompt import build_system_prompt
     from love1024.llm import ask_llm
     from love1024.tts import speak
@@ -33,20 +33,21 @@ def run_hook():
     except Exception:
         data = {}
 
+    # 2. 自动检测来源平台
+    platform = _detect_platform(data)
     session_id = data.get("session_id", "")
-    transcript_path = data.get("transcript_path", "")
     cwd = data.get("cwd", "")
 
-    # 2. 记录调用
+    # 3. 记录调用
     write_log({
         "event": "hook_called",
+        "platform": platform,
         "session_id": session_id,
-        "transcript_path": transcript_path,
         "raw_len": len(raw),
     })
 
-    # 3. 提取会话内容
-    conversation = extract_conversation(transcript_path)
+    # 4. 根据平台提取会话内容
+    conversation = _extract_conversation_by_platform(data, platform)
     if not conversation:
         _output_continue()
         return 0
@@ -211,3 +212,44 @@ def run_hook():
 def _output_continue():
     """输出 Hook 标准响应"""
     print(json.dumps({"continue": True}, ensure_ascii=False))
+
+
+def _detect_platform(data: dict) -> str:
+    """根据 stdin JSON 字段特征自动检测来源平台"""
+    # Claude Code: 有 hook_event_name 字段
+    if "hook_event_name" in data:
+        return "claude"
+    # CodeBuddy: 有 transcript_path 且路径包含 CodeBuddy
+    transcript = data.get("transcript_path", "")
+    if "CodeBuddy" in transcript or "codebuddy" in transcript.lower():
+        return "codebuddy"
+    # 有 transcript_path 但不含 CodeBuddy（可能是 Claude 或其他）
+    if transcript:
+        if ".claude" in transcript:
+            return "claude"
+        return "codebuddy"  # 默认当 CodeBuddy 处理
+    # 有 last_assistant_message（Claude Code 特有）
+    if "last_assistant_message" in data:
+        return "claude"
+    return "unknown"
+
+
+def _extract_conversation_by_platform(data: dict, platform: str) -> str:
+    """根据平台从 stdin 数据中提取会话内容"""
+    from love1024.transcript import extract_conversation, extract_conversation_jsonl
+
+    if platform == "claude":
+        # Claude Code: 优先用 last_assistant_message（最简单直接）
+        last_msg = data.get("last_assistant_message", "")
+        if last_msg:
+            return f"[assistant]: {last_msg[:2000]}"
+        # 降级：解析 transcript_path（Claude 用 .jsonl 格式）
+        transcript_path = data.get("transcript_path", "")
+        if transcript_path:
+            return extract_conversation_jsonl(transcript_path)
+        return ""
+
+    else:
+        # CodeBuddy: 解析 transcript_path 下的 messages/ 目录
+        transcript_path = data.get("transcript_path", "")
+        return extract_conversation(transcript_path)

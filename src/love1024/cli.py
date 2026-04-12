@@ -259,31 +259,53 @@ def _cmd_toggle(enable: bool):
 
 def _cmd_install_hook():
     from rich.console import Console
-    from rich.panel import Panel
-    from love1024.config import get_hook_register_command, check_hook_registered
+    from rich.table import Table
+    from rich import box
+    from love1024.config import detect_installed_platforms, register_hook
 
     console = Console()
 
-    if check_hook_registered():
-        console.print("[bold green]✅ Hook 已注册，无需操作！[/bold green]")
+    platforms = detect_installed_platforms()
+    installed = [p for p in platforms if p["installed"]]
+
+    if not installed:
+        console.print("[yellow]未检测到任何支持的 AI 编程工具。[/yellow]")
+        console.print("[dim]支持：CodeBuddy IDE/CLI、Claude Code/CLI[/dim]")
         return
 
-    cmd = get_hook_register_command()
+    # 显示检测结果
+    table = Table(title="🔍 检测到的 AI 编程工具", box=box.SIMPLE)
+    table.add_column("工具", style="cyan")
+    table.add_column("状态", width=12)
+    table.add_column("Hook", width=12)
 
-    console.print(Panel(
-        "[bold yellow]在终端执行以下命令完成 Hook 注册[/bold yellow]\n"
-        "[dim]执行完成后重启 CodeBuddy 即可生效[/dim]",
-        title="📌 注册 CodeBuddy Hook",
-        border_style="yellow",
-    ))
-    console.print(f"\n[bold cyan]{cmd}[/bold cyan]\n")
+    need_register = False
+    for p in platforms:
+        if p["installed"]:
+            hook_status = "[green]✅ 已注册[/green]" if p["hooked"] else "[yellow]⚠️ 未注册[/yellow]"
+            table.add_row(p["name"], "[green]已安装[/green]", hook_status)
+            if not p["hooked"]:
+                need_register = True
+        else:
+            table.add_row(p["name"], "[dim]未安装[/dim]", "[dim]-[/dim]")
 
-    try:
-        import subprocess
-        subprocess.run(["pbcopy"], input=cmd.encode(), check=True)
-        console.print("[green]📋 命令已复制到剪贴板，直接粘贴到终端执行即可[/green]")
-    except Exception:
-        pass
+    console.print(table)
+
+    if not need_register:
+        console.print("\n[bold green]✅ 所有平台 Hook 已注册，无需操作！[/bold green]")
+        return
+
+    # 一键注册所有未注册的平台
+    console.print()
+    for p in installed:
+        if not p["hooked"]:
+            ok, msg = register_hook(p["id"])
+            if ok:
+                console.print(f"  [green]{msg}[/green]")
+            else:
+                console.print(f"  [red]{msg}[/red]")
+
+    console.print("\n[dim]请重启对应的 AI 编程工具使 Hook 生效。[/dim]")
 
 
 def _cmd_uninstall():
