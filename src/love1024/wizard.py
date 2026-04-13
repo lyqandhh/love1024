@@ -158,6 +158,7 @@ def _step_style(cfg: dict) -> dict:
             "value": meta.get("name", ""),
         })
     choices.append(Separator())
+    choices.append({"name": "🎲 随机风格 - 每次播报随机切换风格，永远充满新鲜感", "value": "_random"})
     choices.append({"name": "✏️  自定义风格描述", "value": "_custom"})
 
     style = inquirer.select(
@@ -166,7 +167,14 @@ def _step_style(cfg: dict) -> dict:
         default=cfg.get("personality", {}).get("style", "sweet"),
     ).execute()
 
-    if style == "_custom":
+    if style == "_random":
+        cfg["personality"]["style"] = "_random"
+        cfg["personality"]["custom_prompt"] = ""
+        # 展示所有可用风格
+        names = [p.get("meta", {}).get("display_name", "?") for p in presets]
+        console.print(f"[green]已选择: 🎲 随机风格模式[/green]")
+        console.print(f"[dim]每次播报将从以下风格中随机选择: {', '.join(names)}[/dim]")
+    elif style == "_custom":
         custom = inquirer.text(
             message="输入自定义风格描述（用于 System Prompt）：",
             default="温柔甜美，偶尔搞怪",
@@ -489,9 +497,10 @@ def _step_voice_edge(cfg: dict) -> dict:
     cfg["voice"]["zh_voice"] = zh_voice
     cfg["voice"]["ja_voice"] = ja_voice
 
-    # 应用预设的语音参数
+    # 应用预设的语音参数（随机模式用 sweet 默认参数）
     style = cfg.get("personality", {}).get("style", "sweet")
-    preset = load_preset(style)
+    preset_style = "sweet" if style == "_random" else style
+    preset = load_preset(preset_style)
     if preset and "voice" in preset:
         pv = preset["voice"]
         cfg["voice"]["zh_rate"] = pv.get("zh_rate", "+0%")
@@ -670,6 +679,7 @@ def run_partial_config():
     while True:
         # 显示当前关键配置摘要
         style = cfg.get("personality", {}).get("style", "sweet")
+        style_display = "🎲 随机" if style == "_random" else style
         owner = cfg.get("personality", {}).get("owner_name", "主人")
         zh_ratio = cfg.get("personality", {}).get("zh_ratio", 90)
         voice = cfg.get("voice", {}).get("zh_voice", "-")
@@ -682,7 +692,7 @@ def run_partial_config():
         api_key = cfg.get("llm", {}).get("api_key", "")
         key_display = (api_key[:4] + "****" + api_key[-4:]) if len(api_key) > 8 else ("未设置" if not api_key else api_key)
 
-        console.print(f"\n[dim]当前：风格=[cyan]{style}[/cyan]  称呼=[cyan]{owner}[/cyan]  中文比例=[cyan]{zh_ratio}%[/cyan]  引擎=[cyan]{engine_display}[/cyan]  静默=[cyan]{level}[/cyan]  Key=[cyan]{key_display}[/cyan][/dim]\n")
+        console.print(f"\n[dim]当前：风格=[cyan]{style_display}[/cyan]  称呼=[cyan]{owner}[/cyan]  中文比例=[cyan]{zh_ratio}%[/cyan]  引擎=[cyan]{engine_display}[/cyan]  静默=[cyan]{level}[/cyan]  Key=[cyan]{key_display}[/cyan][/dim]\n")
 
         action = inquirer.select(
             message="选择要修改的项目：",
@@ -700,16 +710,19 @@ def run_partial_config():
 
         if action == "style":
             cfg = _step_style(cfg)
-            # 切换风格后同步预设的语音参数
+            # 切换风格后同步预设的语音参数（随机模式跳过，运行时动态选择）
             new_style = cfg.get("personality", {}).get("style", "sweet")
-            preset = load_preset(new_style)
-            if preset and "voice" in preset:
-                pv = preset["voice"]
-                cfg["voice"]["zh_rate"] = pv.get("zh_rate", "+0%")
-                cfg["voice"]["zh_pitch"] = pv.get("zh_pitch", "+0Hz")
-                cfg["voice"]["ja_rate"] = pv.get("ja_rate", "-20%")
-                cfg["voice"]["ja_pitch"] = pv.get("ja_pitch", "+8Hz")
-                console.print(f"[dim]已同步 {new_style} 预设的语音参数[/dim]")
+            if new_style == "_random":
+                console.print("[dim]随机模式：语音参数将在每次播报时跟随选中的风格动态调整[/dim]")
+            else:
+                preset = load_preset(new_style)
+                if preset and "voice" in preset:
+                    pv = preset["voice"]
+                    cfg["voice"]["zh_rate"] = pv.get("zh_rate", "+0%")
+                    cfg["voice"]["zh_pitch"] = pv.get("zh_pitch", "+0Hz")
+                    cfg["voice"]["ja_rate"] = pv.get("ja_rate", "-20%")
+                    cfg["voice"]["ja_pitch"] = pv.get("ja_pitch", "+8Hz")
+                    console.print(f"[dim]已同步 {new_style} 预设的语音参数[/dim]")
         elif action == "owner":
             cfg = _step_owner_name(cfg)
         elif action == "llm":

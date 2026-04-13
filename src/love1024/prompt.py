@@ -1,6 +1,8 @@
 """Prompt 模板渲染器 - 从预设加载并替换占位符"""
 
-from love1024.presets import load_preset
+import random
+
+from love1024.presets import load_preset, get_preset_names
 
 # SILENT 力度规则文本
 SILENT_RULES = {
@@ -74,6 +76,11 @@ def build_system_prompt(
     if custom_prompt:
         template = custom_prompt
     else:
+        # 随机风格：每次调用随机选一个预设
+        if style == "_random":
+            names = get_preset_names()
+            style = random.choice(names) if names else "sweet"
+
         preset = load_preset(style)
         if preset and "prompt" in preset:
             template = preset["prompt"].get("template", "")
