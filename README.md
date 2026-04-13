@@ -1,10 +1,13 @@
 # 🎉 Love1024 - 程序员鼓励师
 
-> CodeBuddy 会话语音播报助手 —— 让 AI 在每次任务完成后用温柔的声音鼓励你！
+> AI 编程助手语音播报伴侣 —— 让 AI 在每次任务完成后用温柔的声音鼓励你！
+>
+> 支持 **CodeBuddy** · **Claude Code** 等主流 AI 编程工具
 
 ## ✨ 功能特性
 
 - 🎤 **智能语音播报** - 感知会话内容，AI 生成场景化鼓励文案并语音播放
+- 🔌 **多平台支持** - CodeBuddy IDE/CLI、Claude Code/CLI，一键检测自动注册
 - 🎭 **8 种鼓励风格** - 甜美、傲娇、PUA、知性、元气、台湾甜心、暖男学长、忠犬男友
 - 🔊 **3 种语音引擎** - edge-tts 在线 / Qwen3-TTS 本地 MLX / Qwen3-TTS 云端
 - 🎨 **AI 情感语气** - Qwen3-TTS 引擎下，大模型动态生成语气指令控制语音情感
@@ -65,7 +68,7 @@ love1024 test     # 测试语音播放
 love1024 config   # 随时修改任意配置项
 ```
 
-向导完成后**重启 CodeBuddy** 即可生效。
+向导完成后**重启对应的 AI 编程工具**即可生效。
 
 ## 🎛️ 命令一览
 
@@ -77,7 +80,7 @@ love1024 config   # 随时修改任意配置项
 | `love1024 on` / `off` | 开启/关闭语音播报 |
 | `love1024 voices` | 查看可用语音列表 |
 | `love1024 log` | 查看播报历史 |
-| `love1024 install-hook` | 获取 Hook 注册命令 |
+| `love1024 install-hook` | 自动检测已安装工具并注册 Hook |
 | `love1024 uninstall` | 卸载并清理配置 |
 
 ## ⚙️ 配置文件
@@ -126,6 +129,7 @@ enabled = true
 
 - **macOS**（使用 afplay 播放音频）
 - **Python 3.9+**
+- **AI 编程工具**：CodeBuddy IDE/CLI 或 Claude Code/CLI（任一即可）
 - **LLM API Key**（腾讯 TokenHub / 阿里云百炼 / DeepSeek 等）
 - （可选）Apple Silicon + `mlx-audio`：Qwen3-TTS 本地引擎
 - （可选）阿里云百炼 API Key：Qwen3-TTS 云端引擎

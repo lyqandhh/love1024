@@ -1,4 +1,4 @@
-# 凌晨两点，我让 CodeBuddy 开口陪我写代码
+# 凌晨两点，我让 AI 编程助手开口陪我写代码
 
 > 不只是程序员。产品、设计、运营、测试……每一种深夜，都值得被看见。
 > **Love1024 自动读取你的工作内容，AI 识别场景，语音鼓励你。全职业通用，选一个陪你的风格，深夜不再只有你一个人。**
@@ -43,7 +43,7 @@
 
 ---
 
-## 💡 为什么选 CodeBuddy？
+## 💡 Hooks 最好的用法
 
 想法有了，怎么实现？
 
@@ -53,17 +53,38 @@
 | 桌面弹窗通知 | 冷冰冰，没有温度 |
 | 定时脚本 | 不感知内容，无法场景化 |
 
-直到我发现 **CodeBuddy 的 Hooks 机制** ——它可以在 AI 完成任务（`Stop` 事件）时，自动触发一个自定义脚本，并把完整的会话内容作为上下文传入。
+然后我想到了 **Hooks**。
 
-这不就是我要的吗？
+做 AI 编程的人对 Hooks 不陌生。过去我们一直用它做正经事——代码审核、规范检查、自动化测试、CI 触发……它是 AI 编程工具的「流水线接口」，每次任务完成时，自动触发一段自定义脚本，把完整的会话内容作为上下文传入。
+
+**CodeBuddy** 有 Hooks，**Claude Code** 也有 Hooks。我们用它审代码、跑 lint、做安全扫描——全是严肃的、工程化的事情。
+
+但那天凌晨两点，我盯着 Hook 的文档，突然意识到：
+
+> **Hooks 最好的用法，不是让机器审你的代码。是让你的鼓励师看见你。**
+
+它能拿到会话内容，它知道你刚刚做了什么，它在每一次任务完成的瞬间被触发——这不就是我要的「有人在看着我工作」吗？
+
+把会话丢给大模型，让它理解你在做什么，生成一句贴合场景的鼓励，再用语音说出来——
 
 ```
-CodeBuddy 完成任务 → 触发 Hook → 分析会话内容 → 生成鼓励文案 → 语音播报
+AI 编程助手完成任务 → 触发 Stop Hook → 分析会话内容 → 生成鼓励文案 → 语音播报
 ```
-
-> 💡 **用 Claude Code / Cursor / 其他 AI 工具的同学**：原理完全一样，只要你的工具支持任务完成后触发自定义脚本（Hook / Task / Automation），把 `love1024 hook` 挂上去就行。核心逻辑与 IDE 无关，语音播报部分是完全独立的。
 
 **整个过程完全无感，不打断工作流。** 只是在某个瞬间，有个声音告诉你——你做得很好。
+
+Love1024 目前已适配：
+
+| 平台 | 支持方式 |
+|------|---------|
+| **CodeBuddy IDE** | `~/.codebuddy/settings.json` Hooks |
+| **CodeBuddy CLI** | 同上 |
+| **Claude Code** | `~/.claude/settings.json` Hooks |
+| **Claude CLI** | 同上 |
+
+运行 `love1024 install-hook` 即可一键检测已安装的工具并自动注册 Hook，无需手动配置。
+
+> 💡 **用 Cursor 等其他 AI 工具的同学**：只要你的工具支持任务完成后触发自定义脚本（Hook / Task / Automation），把 `love1024 hook` 挂上去就行。核心逻辑与 IDE 无关，语音播报部分是完全独立的。
 
 于是就有了 **Love1024**。
 
@@ -85,7 +106,7 @@ Love1024 读取每次会话内容，交给大模型分析，生成**贴合当前
 设计出了第五版    →  "每一稿都在进步，这一版真的很好看！"
 ```
 
-> **全职业通用**：Love1024 不只认识代码，产品文档、设计评审、测试用例……只要是在 CodeBuddy 里完成的工作，它都能理解并给出对应的鼓励。
+> **全职业通用**：Love1024 不只认识代码，产品文档、设计评审、测试用例……只要是在 AI 编程工具里完成的工作，它都能理解并给出对应的鼓励。
 
 ---
 
@@ -173,7 +194,7 @@ Step 3/5  配置 LLM API（选择服务商 → 自动提示 Key 获取地址 →
 Step 4/5  选择语音引擎 → 选音色/说话人 → 立即试听 → 不满意可反复换
 Step 5/5  设置静默力度
           ↓
-          自动生成 Hook 注册命令，复制粘贴到终端，一行完成注册
+          自动检测已安装的 AI 编程工具，一键注册 Hook
 ```
 
 ---
@@ -201,8 +222,8 @@ Step 5/5  设置静默力度
 
 ```
 ┌──────────────────────────────────────────────────────┐
-│              CodeBuddy 任务完成                         │
-│                 ↓ Stop Hook                            │
+│    CodeBuddy / Claude Code 任务完成                     │
+│                 ↓ Stop Hook（--platform 自动传参）       │
 │       love1024 hook（读取会话 transcript）               │
 │                 ↓                                      │
 │     LLM API 分析（DeepSeek V3 / 百炼 / TokenHub）       │
@@ -237,6 +258,7 @@ Step 5/5  设置静默力度
 
 - **macOS**（语音播放依赖系统内置的 `afplay`）
 - **Python 3.9+**
+- **AI 编程工具**：CodeBuddy IDE/CLI 或 Claude Code/CLI（任一即可）
 - **LLM API Key**（推荐 [腾讯 TokenHub](https://console.cloud.tencent.com/tokenhub/apikey?regionId=1)，内部同学直接用）
 - **（可选）[阿里云百炼](https://bailian.console.aliyun.com/) API Key**：解锁 Qwen3-TTS 云端引擎（24 种音色 + 情感语气控制）
 - **（可选）Apple Silicon Mac + mlx-audio**：解锁 Qwen3-TTS 本地离线引擎
@@ -245,7 +267,7 @@ Step 5/5  设置静默力度
 
 ### 方式一：通过 Knot Skills 安装（推荐 🌟）
 
-在 [Knot Skills 平台](https://knot.woa.com) 搜索 `love1024`，安装 Skill 后在 CodeBuddy 对话框输入：
+在 [Knot Skills 平台](https://knot.woa.com) 搜索 `love1024`，安装 Skill 后在 AI 编程工具对话框输入：
 
 ```
 安装 love1024
@@ -268,7 +290,7 @@ rehash
 love1024 setup
 ```
 
-向导完成后，**重启 CodeBuddy** 即可生效。
+向导完成后，**重启对应的 AI 编程工具**即可生效。
 
 ---
 
@@ -282,7 +304,7 @@ love1024 test           # 播放测试语音
 love1024 config         # 修改配置
 love1024 voices         # 查看可用语音列表
 love1024 log            # 查看播报历史
-love1024 install-hook   # 获取 Hook 注册命令
+love1024 install-hook   # 自动检测已安装工具并注册 Hook
 love1024 uninstall      # 卸载并清理配置
 ```
 
