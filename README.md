@@ -50,11 +50,11 @@
 ## 📦 安装
 
 ```bash
-# 从工蜂安装
-pip3 install git+ssh://git@git.woa.com/manddoxli/love1024.git --break-system-packages
+# 从 PyPI 安装
+pip3 install love1024
 
-# 刷新命令缓存
-rehash
+# 或从 GitHub 安装最新版
+pip3 install git+https://github.com/lyqandhh/love1024.git
 
 # 运行安装向导
 love1024 setup
@@ -130,9 +130,13 @@ enabled = true
 - **macOS**（使用 afplay 播放音频）
 - **Python 3.9+**
 - **AI 编程工具**：CodeBuddy IDE/CLI 或 Claude Code/CLI（任一即可）
-- **LLM API Key**（腾讯 TokenHub / 阿里云百炼 / DeepSeek 等）
+- **LLM API Key**（支持 OpenAI 兼容 API，如 [阿里云百炼](https://bailian.console.aliyun.com/) / [DeepSeek](https://platform.deepseek.com/) 等）
 - （可选）Apple Silicon + `mlx-audio`：Qwen3-TTS 本地引擎
 - （可选）阿里云百炼 API Key：Qwen3-TTS 云端引擎
+
+## 🤝 Contributing
+
+欢迎提交 Issue 和 Pull Request！详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 📄 License
 

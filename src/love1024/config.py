@@ -29,8 +29,8 @@ def get_default_config() -> dict:
     return {
         "llm": {
             "api_key": "",
-            "base_url": "https://tokenhub.tencentmaas.com/v1",
-            "model": "deepseek-v3.2",
+            "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "model": "deepseek-v3",
         },
         "voice": {
             "tts_engine": "edge-tts",  # "edge-tts" | "qwen3-tts" | "qwen3-cloud"

@@ -226,7 +226,7 @@ Step 5/5  设置静默力度
 │                 ↓ Stop Hook（--platform 自动传参）       │
 │       love1024 hook（读取会话 transcript）               │
 │                 ↓                                      │
-│     LLM API 分析（DeepSeek V3 / 百炼 / TokenHub）       │
+│     LLM API 分析（DeepSeek V3 / 百炼 / OpenAI 兼容）    │
 │                 ↓ 生成场景化鼓励文案 + 语气指令           │
 │                 ↓                                      │
 │    ┌────────────┼────────────┐                         │
@@ -259,7 +259,7 @@ Step 5/5  设置静默力度
 - **macOS**（语音播放依赖系统内置的 `afplay`）
 - **Python 3.9+**
 - **AI 编程工具**：CodeBuddy IDE/CLI 或 Claude Code/CLI（任一即可）
-- **LLM API Key**（推荐 [腾讯 TokenHub](https://console.cloud.tencent.com/tokenhub/apikey?regionId=1)，内部同学直接用）
+- **LLM API Key**（支持 OpenAI 兼容 API，如 [阿里云百炼](https://bailian.console.aliyun.com/)、[DeepSeek](https://platform.deepseek.com/) 等）
 - **（可选）[阿里云百炼](https://bailian.console.aliyun.com/) API Key**：解锁 Qwen3-TTS 云端引擎（24 种音色 + 情感语气控制）
 - **（可选）Apple Silicon Mac + mlx-audio**：解锁 Qwen3-TTS 本地离线引擎
 
@@ -312,7 +312,7 @@ love1024 uninstall      # 卸载并清理配置
 
 ## 📦 仓库地址
 
-> 🔗 **工蜂仓库**：[git.woa.com/manddoxli/love1024](https://git.woa.com/manddoxli/love1024)
+> 🔗 **GitHub**：[github.com/lyqandhh/love1024](https://github.com/lyqandhh/love1024)
 
 ---
 

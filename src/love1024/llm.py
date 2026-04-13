@@ -9,8 +9,8 @@ def ask_llm(
     conversation_text: str,
     system_prompt: str,
     api_key: str,
-    base_url: str = "https://tokenhub.tencentmaas.com/v1",
-    model: str = "deepseek-v3.2",
+    base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    model: str = "deepseek-v3",
     timeout: int = 12,
 ) -> str:
     """
@@ -59,8 +59,8 @@ def ask_llm(
 
 def verify_connection(
     api_key: str,
-    base_url: str = "https://tokenhub.tencentmaas.com/v1",
-    model: str = "deepseek-v3.2",
+    base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    model: str = "deepseek-v3",
     timeout: int = 20,
 ) -> tuple[bool, str]:
     """

@@ -232,12 +232,11 @@ def _step_llm_api(cfg: dict) -> dict:
     api_provider = inquirer.select(
         message="选择 API 服务商：",
         choices=[
-            {"name": "🔷 腾讯 TokenHub（推荐）", "value": "https://tokenhub.tencentmaas.com/v1"},
-            {"name": "🟠 阿里云百炼（新用户有免费额度）", "value": "https://dashscope.aliyuncs.com/compatible-mode/v1"},
+            {"name": "🟠 阿里云百炼（推荐，新用户有免费额度）", "value": "https://dashscope.aliyuncs.com/compatible-mode/v1"},
             {"name": "🟢 DeepSeek 官方", "value": "https://api.deepseek.com/v1"},
-            {"name": "✏️  自定义 Base URL", "value": "_custom"},
+            {"name": "✏️  自定义 Base URL（支持任何 OpenAI 兼容 API）", "value": "_custom"},
         ],
-        default="https://tokenhub.tencentmaas.com/v1",
+        default="https://dashscope.aliyuncs.com/compatible-mode/v1",
     ).execute()
 
     if api_provider == "_custom":
@@ -248,17 +247,17 @@ def _step_llm_api(cfg: dict) -> dict:
     else:
         base_url = api_provider
 
-    if base_url == "https://tokenhub.tencentmaas.com/v1":
-        console.print(
-            "\n[bold yellow]💡 TokenHub API Key 获取地址：[/bold yellow]\n"
-            "[bold cyan]https://console.cloud.tencent.com/tokenhub/apikey?regionId=1[/bold cyan]\n"
-            "[dim]打开链接 → 新建 API Key → 复制后粘贴到下方[/dim]\n"
-        )
-    elif base_url == "https://dashscope.aliyuncs.com/compatible-mode/v1":
+    if base_url == "https://dashscope.aliyuncs.com/compatible-mode/v1":
         console.print(
             "\n[bold yellow]💡 阿里云百炼 API Key 获取地址：[/bold yellow]\n"
             "[bold cyan]https://bailian.console.aliyun.com/#/api-key[/bold cyan]\n"
             "[dim]登录阿里云 → 进入百炼控制台 → API Key 管理 → 创建 Key[/dim]\n"
+        )
+    elif base_url == "https://api.deepseek.com/v1":
+        console.print(
+            "\n[bold yellow]💡 DeepSeek API Key 获取地址：[/bold yellow]\n"
+            "[bold cyan]https://platform.deepseek.com/api_keys[/bold cyan]\n"
+            "[dim]登录 DeepSeek → API Keys → 创建 Key[/dim]\n"
         )
 
     api_key = inquirer.secret(

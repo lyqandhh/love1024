@@ -3,16 +3,16 @@ requires = ["setuptools>=68.0", "setuptools-scm"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "codebuddy-love1024"
+name = "love1024"
 version = "0.1.0"
-description = "🎉 程序员鼓励师 - CodeBuddy 会话语音播报助手"
+description = "🎉 程序员鼓励师 - AI 编程助手语音播报伴侣，让 AI 在每次任务完成后用温柔的声音鼓励你"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.9"
 authors = [
     {name = "Love1024 Team"},
 ]
-keywords = ["codebuddy", "tts", "voice", "encouragement", "developer-tools"]
+keywords = ["codebuddy", "claude-code", "tts", "voice", "encouragement", "developer-tools", "ai-coding"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
@@ -38,8 +38,9 @@ dependencies = [
 love1024 = "love1024.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/nicepkg/codebuddy-love1024"
-Repository = "https://github.com/nicepkg/codebuddy-love1024"
+Homepage = "https://github.com/lyqandhh/love1024"
+Repository = "https://github.com/lyqandhh/love1024"
+Issues = "https://github.com/lyqandhh/love1024/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,10 +1,37 @@
+# Python
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 *.egg-info/
+*.egg
 dist/
 build/
+.eggs/
+
+# Virtual environments
 .venv/
+venv/
+env/
+
+# Environment variables
 .env
+.env.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Assets (large media files)
 assets/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/

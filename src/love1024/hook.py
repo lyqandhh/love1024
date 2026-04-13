@@ -101,8 +101,8 @@ def run_hook(platform: str = ""):
         conversation_text=conversation,
         system_prompt=system_prompt,
         api_key=api_key,
-        base_url=llm_cfg.get("base_url", "https://tokenhub.tencentmaas.com/v1"),
-        model=llm_cfg.get("model", "deepseek-v3.2"),
+        base_url=llm_cfg.get("base_url", "https://dashscope.aliyuncs.com/compatible-mode/v1"),
+        model=llm_cfg.get("model", "deepseek-v3"),
     )
 
     # 7. 处理 LLM 输出
