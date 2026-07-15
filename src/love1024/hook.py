@@ -55,7 +55,14 @@ def run_hook(platform: str = ""):
         "raw_len": len(raw),
     })
 
-    # 4. 根据平台提取会话内容
+    # 4. 加载配置并尽早检查开关，完全静默时不读取会话、不调用 LLM/TTS
+    cfg = load_config()
+    behavior = cfg.get("behavior", {})
+    if not behavior.get("enabled", True) or behavior.get("silent_level", 2) == 5:
+        _output_continue()
+        return 0
+
+    # 5. 根据平台提取会话内容
     conversation = _extract_conversation_by_platform(data, platform)
     if not conversation:
         write_log({
@@ -67,25 +74,17 @@ def run_hook(platform: str = ""):
         _output_continue()
         return 0
 
-    # 4. 加载配置
-    cfg = load_config()
     llm_cfg = cfg.get("llm", {})
     voice_cfg = cfg.get("voice", {})
     personality = cfg.get("personality", {})
-    behavior = cfg.get("behavior", {})
     tts_engine = voice_cfg.get("tts_engine", "edge-tts")
-
-    # 开关检查：disabled 时直接跳过
-    if not behavior.get("enabled", True):
-        _output_continue()
-        return 0
 
     api_key = llm_cfg.get("api_key", "")
     if not api_key:
         _output_continue()
         return 0
 
-    # 5. 构建 System Prompt（根据 TTS 引擎注入不同格式规则）
+    # 6. 构建 System Prompt（根据 TTS 引擎注入不同格式规则）
     system_prompt = build_system_prompt(
         style=personality.get("style", "sweet"),
         owner_zh=personality.get("owner_name", "主人"),
@@ -96,7 +95,7 @@ def run_hook(platform: str = ""):
         tts_engine=tts_engine,
     )
 
-    # 6. 调用 LLM
+    # 7. 调用 LLM
     voice_text = ask_llm(
         conversation_text=conversation,
         system_prompt=system_prompt,
@@ -105,7 +104,7 @@ def run_hook(platform: str = ""):
         model=llm_cfg.get("model", "deepseek-v3"),
     )
 
-    # 7. 处理 LLM 输出
+    # 8. 处理 LLM 输出
     if not voice_text or voice_text.startswith("ERROR:"):
         # LLM 调用失败（超时/欠费/网络错误）
         error_msg = voice_text if voice_text else "LLM 无响应"
@@ -131,7 +130,7 @@ def run_hook(platform: str = ""):
         _output_continue()
         return 0
 
-    # 8. 解析 LLM 输出
+    # 9. 解析 LLM 输出
     # edge-tts 格式：zh|+10%|+5Hz|文案  或  zh|文案
     # qwen3-tts 格式：zh|语气指令|文案  或  zh|文案
     parts = voice_text.split("|")

@@ -522,12 +522,13 @@ def _step_silent_level(cfg: dict) -> dict:
             {"name": "⚖️  适中模式 - 仅在任务完成时播报（推荐）", "value": 2},
             {"name": "🤫 安静模式 - 仅在重要里程碑时播报", "value": 3},
             {"name": "🎯 专注模式 - 仅在明确完成时播报", "value": 4},
+            {"name": "🔇 完全静默 - 不调用大模型，不播放语音", "value": 5},
         ],
         default=cfg.get("behavior", {}).get("silent_level", 2),
     ).execute()
 
     cfg["behavior"]["silent_level"] = level
-    labels = {1: "话唠", 2: "适中", 3: "安静", 4: "专注"}
+    labels = {1: "话唠", 2: "适中", 3: "安静", 4: "专注", 5: "完全静默"}
     console.print(f"[green]静默力度: {labels.get(level, '适中')}[/green]")
     return cfg
 
@@ -686,7 +687,7 @@ def run_partial_config():
         engine_display = tts_engine
         if tts_engine == "qwen3-tts":
             engine_display = f"Qwen3-TTS ({cfg.get('voice', {}).get('qwen3_speaker', 'Vivian')})"
-        level_map = {1: "话唠", 2: "适中", 3: "安静", 4: "专注"}
+        level_map = {1: "话唠", 2: "适中", 3: "安静", 4: "专注", 5: "完全静默"}
         level = level_map.get(cfg.get("behavior", {}).get("silent_level", 2), "适中")
         api_key = cfg.get("llm", {}).get("api_key", "")
         key_display = (api_key[:4] + "****" + api_key[-4:]) if len(api_key) > 8 else ("未设置" if not api_key else api_key)
